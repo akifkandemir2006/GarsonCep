@@ -15,7 +15,7 @@ namespace GarsonCep.API.Controllers
             _context = context;
         }
 
-        // 1. Tüm Masaları ve Durumlarını Getir (Garson Masa Planı için)
+        // 1. Tüm Masaları ve Durumlarını Getir
         [HttpGet("tables")]
         public async Task<IActionResult> GetTables()
         {
@@ -23,7 +23,7 @@ namespace GarsonCep.API.Controllers
             return Ok(tables);
         }
 
-        // 2. Tüm Menü Ürünlerini Getir (Garson Sipariş Ekranı için)
+        // 2. Tüm Menü Ürünlerini Getir
         [HttpGet("products")]
         public async Task<IActionResult> GetProducts()
         {
@@ -38,13 +38,29 @@ namespace GarsonCep.API.Controllers
             var table = await _context.Tables.FindAsync(tableId);
             if (table == null) return NotFound("Masa bulunamadı.");
 
-            // O masaya ait tüm siparişleri, kalemleri ve ürün detaylarını çekiyoruz
+            // Masaya ait siparişleri çekiyoruz
             var orders = await _context.Orders
                 .Include(o => o.OrderItems)
                     .ThenInclude(oi => oi.Product)
                 .Where(o => o.TableId == tableId)
                 .OrderByDescending(o => o.Id)
                 .ToListAsync();
+
+            // EĞER SİPARİŞ YOKSA MASAYI KESINLIKLE SIFIRLA
+            if (!orders.Any())
+            {
+                table.CurrentTotal = 0;
+                table.Status = "Boş";
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                // Sipariş varsa gerçek toplamı hesapla
+                decimal realTotal = orders.SelectMany(o => o.OrderItems).Sum(oi => oi.UnitPrice * oi.Quantity);
+                table.CurrentTotal = realTotal;
+                table.Status = "Dolu";
+                await _context.SaveChangesAsync();
+            }
 
             return Ok(new
             {

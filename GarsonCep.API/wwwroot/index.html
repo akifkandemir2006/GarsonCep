@@ -264,7 +264,7 @@
                         const res = await fetch(`${API_URL}/Restaurant/table-details/${id}`);
                         if (res.ok) {
                             const detail = await res.json();
-                            console.log("Masa Detay Yanıtı:", detail); // Kontrol için
+                            console.log("Masa Detay Yanıtı:", detail);
                             document.getElementById('selectedTableName').innerText = `Masa: ${number} (${detail.status} - ${detail.currentTotal} ₺)`;
                             renderTableActiveOrders(detail.orders);
                         }
@@ -336,16 +336,24 @@
                 }
                 window.renderTableActiveOrders = renderTableActiveOrders;
 
+                // Ürün silme - İptal nedeni isteyen güncel fonksiyon
                 async function deleteOrderItem(orderItemId) {
-                    if (!confirm("Bu ürünü siparişten silmek/iptal etmek istediğinize emin misiniz?")) return;
+                    const reason = prompt("Lütfen ürünü silme/iptal nedenini belirtin (ör: Yanlış girildi, Müşteri vazgeçti):");
+                    if (reason === null) return;
+                    if (reason.trim() === "") {
+                        alert("İptal nedeni belirtilmeden silme yapılamaz!");
+                        return;
+                    }
 
                     try {
-                        const res = await fetch(`${API_URL}/Orders/items/delete/${orderItemId}`, {
+                        const encodedReason = encodeURIComponent(reason);
+                        const res = await fetch(`${API_URL}/Orders/items/delete/${orderItemId}?cancelReason=${encodedReason}`, {
                             method: 'DELETE'
                         });
 
                         if (res.ok) {
-                            alert("Ürün başarıyla silindi.");
+                            const data = await res.json();
+                            alert(data.message || "Ürün başarıyla silindi.");
                             if (selectedTable) {
                                 selectTable(selectedTable.id, selectedTable.number);
                             }
@@ -360,16 +368,24 @@
                 }
                 window.deleteOrderItem = deleteOrderItem;
 
+                // Komple sipariş silme - İptal nedeni isteyen güncel fonksiyon
                 async function deleteCompleteOrder(orderId) {
-                    if (!confirm(`Bu siparişi (ID: #${orderId}) ve içeriğindeki tüm ürünleri tamamen iptal etmek istediğinize emin misiniz?`)) return;
+                    const reason = prompt(`Sipariş #${orderId} tamamen iptal edilecek.\nLütfen iptal nedenini giriniz:`);
+                    if (reason === null) return;
+                    if (reason.trim() === "") {
+                        alert("İptal nedeni belirtilmeden sipariş iptal edilemez!");
+                        return;
+                    }
 
                     try {
-                        const res = await fetch(`${API_URL}/Orders/delete-order/${orderId}`, {
+                        const encodedReason = encodeURIComponent(reason);
+                        const res = await fetch(`${API_URL}/Orders/delete-order/${orderId}?cancelReason=${encodedReason}`, {
                             method: 'DELETE'
                         });
 
                         if (res.ok) {
-                            alert("Sipariş başarıyla silindi ve adisyondan düşüldü.");
+                            const data = await res.json();
+                            alert(data.message || "Sipariş başarıyla silindi.");
                             if (selectedTable) {
                                 selectTable(selectedTable.id, selectedTable.number);
                             }

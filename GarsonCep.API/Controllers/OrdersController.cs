@@ -70,7 +70,7 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.Group("Barista").SendAsync("NewOrderReceived", order.Id);
 
             return Ok(new { message = "Sipariş mutfağa/bara iletildi.", orderId = order.Id });
-        } // <--- CreateOrder Bitişi
+        }
 
         // 2. Barista Siparişi Hazırladı
         [HttpPut("mark-as-ready/{orderId}")]
@@ -85,7 +85,7 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.Group("Waiters").SendAsync("OrderReadyForDelivery", order.Id);
 
             return Ok(new { message = "Sipariş hazır olarak işaretlendi, garsona bildirim gitti." });
-        } // <--- MarkAsReady Bitişi
+        }
 
         // 3. Garson Siparişi Masaya Teslim Etti
         [HttpPut("mark-as-delivered/{orderId}")]
@@ -109,11 +109,11 @@ namespace GarsonCep.API.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Sipariş masaya teslim edildi ve masanın adisyonuna eklendi." });
-        } // <--- MarkAsDelivered Bitişi (İşte buradaki süslü parantez eksikti/yanlış yerdeydi)
+        }
 
-        // 4. Sipariş Kalemi (Ürün) Silme / İptal Etme
+        // 4. Sipariş Kalemi (Ürün) Silme / İptal Etme (Gerekçe Parametresi ile)
         [HttpDelete("items/delete/{orderItemId}")]
-        public async Task<IActionResult> DeleteOrderItem(int orderItemId)
+        public async Task<IActionResult> DeleteOrderItem(int orderItemId, [FromQuery] string cancelReason = "Belirtilmedi")
         {
             var orderItem = await _context.OrderItems
                 .Include(oi => oi.Order)
@@ -157,8 +157,9 @@ namespace GarsonCep.API.Controllers
 
             await _hubContext.Clients.All.SendAsync("OrderUpdated");
 
-            return Ok(new { message = "Ürün siparişten başarıyla silindi." });
-        } // <--- DeleteOrderItem Bitişi
+            return Ok(new { message = $"Ürün siparişten başarıyla silindi. Nedeni: {cancelReason}" });
+        }
+
         // 5. Bir Masaya Ait Tüm Geçmiş/Aktif Siparişleri Listeleme (Adisyon Detayı İçin)
         [HttpGet("table-orders/{tableId}")]
         public async Task<IActionResult> GetTableOrders(int tableId)
@@ -173,9 +174,9 @@ namespace GarsonCep.API.Controllers
             return Ok(orders);
         }
 
-        // 6. Komple Siparişi Silme / İptal Etme (Tüm Adisyonu veya Hazırlanan Siparişi Kaldırma)
+        // 6. Komple Siparişi Silme / İptal Etme (Gerekçe Parametresi ile)
         [HttpDelete("delete-order/{orderId}")]
-        public async Task<IActionResult> DeleteCompleteOrder(int orderId)
+        public async Task<IActionResult> DeleteCompleteOrder(int orderId, [FromQuery] string cancelReason = "Belirtilmedi")
         {
             var order = await _context.Orders
                 .Include(o => o.OrderItems)
@@ -188,7 +189,6 @@ namespace GarsonCep.API.Controllers
 
             var table = await _context.Tables.FindAsync(order.TableId);
 
-            // Eğer sipariş daha önce teslim edildiyse (adisyona yansıdıysa), tutarını masanın toplamından düşelim
             if (order.Status == "Delivered" && table != null)
             {
                 decimal orderTotal = order.OrderItems.Sum(i => i.UnitPrice * i.Quantity);
@@ -196,11 +196,9 @@ namespace GarsonCep.API.Controllers
                 if (table.CurrentTotal < 0) table.CurrentTotal = 0;
             }
 
-            // Siparişe ait kalemleri ve siparişi sil
             _context.OrderItems.RemoveRange(order.OrderItems);
             _context.Orders.Remove(order);
 
-            // Masada başka aktif sipariş kalmadıysa masayı boş yap
             if (table != null)
             {
                 var remainingOrders = await _context.Orders.AnyAsync(o => o.TableId == table.Id && o.Id != orderId);
@@ -214,7 +212,7 @@ namespace GarsonCep.API.Controllers
             await _context.SaveChangesAsync();
             await _hubContext.Clients.All.SendAsync("OrderUpdated");
 
-            return Ok(new { message = "Sipariş tamamen iptal edildi / silindi." });
+            return Ok(new { message = $"Sipariş tamamen iptal edildi / silindi. Nedeni: {cancelReason}" });
         }
-    } // <--- OrdersController Sınıf Bitişi
-} // <--- Namespace Bitişi
+    }
+}
