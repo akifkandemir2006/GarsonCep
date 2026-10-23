@@ -291,6 +291,9 @@
                         else if (orderStatus === "Ready") statusBadge = '<span class="text-blue-600 font-semibold">🔔 Hazır</span>';
                         else statusBadge = '<span class="text-emerald-600 font-semibold">✅ Masada (Teslim Edildi)</span>';
 
+                        // Garson Adı (Backend'den gelen waiterName bilgisi)
+                        let waiter = o.waiterName || o.WaiterName || "Bilinmiyor";
+
                         let items = o.orderItems || o.OrderItems || [];
                         let itemsListHtml = items.map(item => {
                             let pName = "Ürün";
@@ -322,7 +325,10 @@
                         container.innerHTML += `
                             <div class="bg-white p-2 rounded border shadow-sm space-y-1 mb-2">
                                 <div class="flex justify-between items-center text-xs border-b pb-1 bg-slate-50 px-1 rounded">
-                                    <span class="font-bold text-slate-700">Sipariş #${orderId} - ${statusBadge}</span>
+                                    <div>
+                                        <span class="font-bold text-slate-700">Sipariş #${orderId}</span> - ${statusBadge}
+                                        <span class="ml-2 text-[11px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md font-semibold">👤 Garson: ${waiter}</span>
+                                    </div>
                                     <button onclick="deleteCompleteOrder(${orderId})" class="bg-red-600 hover:bg-red-700 text-white text-[10px] px-2 py-0.5 rounded font-bold transition">
                                         ❌ Siparişi İptal Et
                                     </button>
@@ -336,7 +342,7 @@
                 }
                 window.renderTableActiveOrders = renderTableActiveOrders;
 
-                // Ürün silme - İptal nedeni isteyen güncel fonksiyon
+                // Ürün silme - İptal nedeni isteyen fonksiyon
                 async function deleteOrderItem(orderItemId) {
                     const reason = prompt("Lütfen ürünü silme/iptal nedenini belirtin (ör: Yanlış girildi, Müşteri vazgeçti):");
                     if (reason === null) return;
@@ -368,7 +374,7 @@
                 }
                 window.deleteOrderItem = deleteOrderItem;
 
-                // Komple sipariş silme - İptal nedeni isteyen güncel fonksiyon
+                // Komple sipariş silme - İptal nedeni isteyen fonksiyon
                 async function deleteCompleteOrder(orderId) {
                     const reason = prompt(`Sipariş #${orderId} tamamen iptal edilecek.\nLütfen iptal nedenini giriniz:`);
                     if (reason === null) return;

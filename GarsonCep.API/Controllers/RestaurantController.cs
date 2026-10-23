@@ -38,10 +38,11 @@ namespace GarsonCep.API.Controllers
             var table = await _context.Tables.FindAsync(tableId);
             if (table == null) return NotFound("Masa bulunamadı.");
 
-            // Masaya ait siparişleri çekiyoruz
+            // Masaya ait siparişleri, ürünleri ve siparişi giren garsonu çekiyoruz
             var orders = await _context.Orders
                 .Include(o => o.OrderItems)
                     .ThenInclude(oi => oi.Product)
+                .Include(o => o.Waiter) // <-- Garson bilgisi dahil edildi
                 .Where(o => o.TableId == tableId)
                 .OrderByDescending(o => o.Id)
                 .ToListAsync();
@@ -72,6 +73,7 @@ namespace GarsonCep.API.Controllers
                     id = o.Id,
                     status = o.Status ?? "Pending",
                     createdAt = o.CreatedAt,
+                    waiterName = o.Waiter != null ? o.Waiter.FullName : "Bilinmiyor", // <-- Frontend için garson adı
                     orderItems = o.OrderItems.Select(oi => new
                     {
                         id = oi.Id,
