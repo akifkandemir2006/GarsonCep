@@ -1,0 +1,6 @@
+@GarsonCep.API_HostAddress = http://localhost:5267
+
+GET {{GarsonCep.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
