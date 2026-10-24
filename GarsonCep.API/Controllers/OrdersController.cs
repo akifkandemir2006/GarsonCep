@@ -3,6 +3,7 @@ using GarsonCep.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using GarsonCep.API.Data;
 
 namespace GarsonCep.API.Controllers
 {

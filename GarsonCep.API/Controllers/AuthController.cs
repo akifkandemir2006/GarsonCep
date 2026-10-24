@@ -1,6 +1,7 @@
 ﻿using GarsonCep.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using GarsonCep.API.Data;
 
 namespace GarsonCep.API.Controllers
 {
@@ -54,7 +55,7 @@ namespace GarsonCep.API.Controllers
                 message = "Giriş başarılı",
                 userId = user.Id,
                 fullName = user.FullName,
-                role = user.Role?.RoleName
+                role = user.Role?.Name
             });
         }
     }

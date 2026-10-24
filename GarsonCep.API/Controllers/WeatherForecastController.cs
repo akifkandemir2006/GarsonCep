@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using GarsonCep.API.Data;
+using GarsonCep.API.Models;
 
 namespace GarsonCep.API.Controllers
 {

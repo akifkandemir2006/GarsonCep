@@ -1,0 +1,168 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GarsonCep - Mutfak Paneli</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Microsoft SignalR CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen flex flex-col overflow-hidden font-sans">
+
+    <!-- Üst Bar -->
+    <header class="bg-gray-800 shadow px-8 py-5 flex items-center justify-between border-b border-gray-700">
+        <div class="flex items-center space-x-3">
+            <div class="bg-orange-500 text-white font-bold text-xl w-10 h-10 rounded-xl flex items-center justify-center shadow">
+                🍳
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white">Mutfak Canlı Sipariş Ekranı</h1>
+                <p class="text-xs text-gray-400">Hazırlanan siparişler otomatik olarak buraya düşer</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-lg font-semibold flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Canlı Bağlantı Aktif</span>
+            </span>
+            <button onclick="fetchKitchenOrders()" class="bg-gray-700 hover:bg-gray-600 text-gray-200 px-4 py-2 rounded-xl text-sm font-medium transition">
+                🔄 Yenile
+            </button>
+        </div>
+    </header>
+
+    <!-- Mutfak Sipariş Grid Alanı -->
+    <main class="flex-1 p-8 overflow-y-auto">
+        <div id="kitchenOrdersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+    </main>
+
+    <!-- JavaScript Mantığı -->
+    <script>
+                let signalRConnection = null;
+
+                document.addEventListener("DOMContentLoaded", () => {
+                    fetchKitchenOrders();
+                    initSignalR();
+                });
+
+                async function initSignalR() {
+                    const hubUrl = window.location.origin + "/orderHub";
+                    signalRConnection = new signalR.HubConnectionBuilder()
+                        .withUrl(hubUrl)
+                        .withAutomaticReconnect()
+                        .build();
+
+                    signalRConnection.on("ReceiveOrder", () => {
+                        fetchKitchenOrders();
+                    });
+
+                    try {
+                        await signalRConnection.start();
+                        console.log("Mutfak SignalR Bağlandı.");
+                    } catch (err) {
+                        console.error("SignalR Bağlantı Hatası:", err);
+                        setTimeout(initSignalR, 5000);
+                    }
+                }
+
+                async function fetchKitchenOrders() {
+                    try {
+                        let response = await fetch('/api/Restaurant/kitchen-orders');
+                        if (!response.ok) throw new Error("Siparişler alınamadı.");
+                        let data = await response.json();
+                        renderKitchenOrders(data);
+                    } catch (error) {
+                        console.error("Mutfak sipariş çekme hatası:", error);
+                    }
+                }
+
+                function renderKitchenOrders(orders) {
+                    const grid = document.getElementById('kitchenOrdersGrid');
+                    if (!grid) return;
+                    grid.innerHTML = '';
+
+                    if (!orders || orders.length === 0) {
+                        grid.innerHTML = `
+                            <div class="col-span-full bg-gray-800/50 border border-gray-800 rounded-3xl p-16 text-center">
+                                <div class="text-6xl mb-4">✨</div>
+                                <h3 class="text-xl font-bold text-gray-300">Harika! Hazırlanan aktif sipariş bulunmuyor</h3>
+                                <p class="text-sm text-gray-500 mt-1">Yeni siparişler geldiğinde burada görünecektir.</p>
+                            </div>`;
+                        return;
+                    }
+
+                    const activeOrders = orders.filter(o => {
+                        const s = (o.status || o.Status || '').trim().toLowerCase();
+                        return s !== 'hazır' && s !== 'ready' && s !== 'teslim edildi' && s !== 'tamamlandı';
+                    });
+
+                    if (activeOrders.length === 0) {
+                        grid.innerHTML = `
+                            <div class="col-span-full bg-gray-800/50 border border-gray-800 rounded-3xl p-16 text-center">
+                                <div class="text-6xl mb-4">✨</div>
+                                <h3 class="text-xl font-bold text-gray-300">Harika! Hazırlanan aktif sipariş bulunmuyor</h3>
+                                <p class="text-sm text-gray-500 mt-1">Yeni siparişler geldiğinde burada görünecektir.</p>
+                            </div>`;
+                        return;
+                    }
+
+                    activeOrders.forEach(order => {
+                        const id = order.id || order.Id;
+                        const tableNumber = order.tableNumber || order.TableNumber || 'Masa';
+                        const status = order.status || order.Status || 'Hazırlanıyor';
+                        const itemsDescription = order.itemsDescription || order.ItemsDescription || 'Ürün detayı yok';
+                        const waiterName = order.waiterName || order.WaiterName || 'Personel';
+                        const createdAt = order.createdAt || order.CreatedAt;
+
+                        const card = document.createElement('div');
+                        card.className = "bg-gray-800 rounded-2xl shadow-xl border border-gray-700 p-6 flex flex-col justify-between border-l-8 border-l-orange-500";
+
+                        card.innerHTML = `
+                            <div>
+                                <div class="flex justify-between items-center border-b border-gray-700 pb-3 mb-4">
+                                    <span class="font-extrabold text-2xl text-white">${tableNumber}</span>
+                                    <span class="text-xs bg-orange-500/20 text-orange-400 border border-orange-500/30 px-3 py-1 rounded-lg font-semibold">${status}</span>
+                                </div>
+                                <div class="space-y-3 mb-6">
+                                    <div class="text-base font-semibold text-gray-100 bg-gray-900/60 p-4 rounded-xl border border-gray-700/50 leading-relaxed">
+                                        ${itemsDescription}
+                                    </div>
+                                    <div class="flex items-center justify-between text-xs text-gray-400 pt-1">
+                                        <span>Garson: <strong class="text-gray-200">${waiterName}</strong></span>
+                                        <span>Sipariş Saati: ${createdAt ? new Date(createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <button onclick="changeOrderStatus(${id}, 'Hazır')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-bold transition shadow-lg active:scale-95 flex items-center justify-center space-x-2">
+                                    <span>✓ Hazırlandı, Servise Çıkar</span>
+                                </button>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                }
+
+                /**
+                 * @param {any} orderId
+                 * @param {any} newStatus
+                 */
+                async function changeOrderStatus(orderId, newStatus) {
+                    try {
+                        let response = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: newStatus })
+                        });
+                        if (response.ok) {
+                            fetchKitchenOrders();
+                        }
+                    } catch (error) {
+                        console.error("Durum güncelleme hatası:", error);
+                    }
+                }
+    </script>
+</body>
+</html>
