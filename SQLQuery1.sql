@@ -1,0 +1,1 @@
+﻿ALTER TABLE Orders ADD CancelReason NVARCHAR(MAX) NULL;

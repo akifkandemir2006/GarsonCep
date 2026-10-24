@@ -82,7 +82,6 @@ app.MapGet("/api/Restaurant/table-details/{id}", async (int id, AppDbContext db)
         var table = await db.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
         if (table == null) return Results.NotFound(new { message = "Masa bulunamadı." });
 
-        // Teslim edilenler adisyonda görünmeye devam eder, sadece hesabı kapatılanlar hariç tutulur
         var orders = await db.Orders
             .Where(o => o.TableId == id && o.Status != "Kapatıldı")
             .OrderByDescending(o => o.CreatedAt)
@@ -164,7 +163,7 @@ app.MapGet("/api/Restaurant/kitchen-orders", async (AppDbContext db) =>
     try
     {
         var orders = await db.Orders
-            .Where(o => o.Status != "Kapatıldı")
+            .Where(o => o.Status != "Kapatıldı" && o.Status != "İptal Edildi")
             .AsNoTracking()
             .OrderByDescending(o => o.Id)
             .Select(o => new
@@ -188,30 +187,34 @@ app.MapGet("/api/Restaurant/kitchen-orders", async (AppDbContext db) =>
     }
 });
 
-// 7. Yeni Sipariş Oluştur (Mutfağa Gönder)
+// 7. Yeni Sipariş Oluştur (Sepetteki her ürünü ayrı birer kayıt olarak mutfağa gönderir)
 app.MapPost("/api/Restaurant/create-order", async (OrderCreateDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
 {
-    if (dto == null) return Results.BadRequest(new { message = "Geçersiz sipariş verisi." });
+    if (dto == null || dto.Items == null || dto.Items.Count == 0)
+        return Results.BadRequest(new { message = "Geçersiz sipariş verisi." });
 
     try
     {
-        var order = new Order
+        foreach (var item in dto.Items)
         {
-            TableId = dto.TableId,
-            TableNumber = string.IsNullOrWhiteSpace(dto.TableNumber) ? "Masa" : dto.TableNumber,
-            ItemsDescription = string.IsNullOrWhiteSpace(dto.ItemsDescription) ? "Ürün açıklaması yok" : dto.ItemsDescription,
-            TotalAmount = dto.TotalAmount,
-            WaiterName = string.IsNullOrWhiteSpace(dto.WaiterName) ? "Personel" : dto.WaiterName,
-            Status = "Hazırlanıyor",
-            CreatedAt = DateTime.Now
-        };
+            var order = new Order
+            {
+                TableId = dto.TableId,
+                TableNumber = string.IsNullOrWhiteSpace(dto.TableNumber) ? "Masa" : dto.TableNumber,
+                ItemsDescription = $"{item.Quantity} x {item.Name}",
+                TotalAmount = item.Price * item.Quantity,
+                WaiterName = string.IsNullOrWhiteSpace(dto.WaiterName) ? "Personel" : dto.WaiterName,
+                Status = "Hazırlanıyor",
+                CreatedAt = DateTime.Now
+            };
 
-        db.Orders.Add(order);
+            db.Orders.Add(order);
+        }
+
         await db.SaveChangesAsync();
+        await hubContext.Clients.All.SendAsync("ReceiveOrder");
 
-        await hubContext.Clients.All.SendAsync("ReceiveOrder", order);
-
-        return Results.Ok(new { message = "Sipariş mutfağa iletildi.", orderId = order.Id });
+        return Results.Ok(new { message = "Siparişler mutfağa iletildi." });
     }
     catch (Exception ex)
     {
@@ -233,6 +236,130 @@ app.MapPost("/api/Restaurant/update-order-status/{id}", async (int id, OrderStat
         await hubContext.Clients.All.SendAsync("ReceiveOrder", order);
 
         return Results.Ok(new { message = "Sipariş durumu güncellendi." });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(ex.InnerException?.Message ?? ex.Message);
+    }
+});
+
+// 9. Masa Taşıma Endpoint'i
+app.MapPost("/api/Restaurant/move-table", async (TableMoveDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
+{
+    try
+    {
+        if (dto.SourceTableId == dto.TargetTableId)
+            return Results.BadRequest(new { message = "Kaynak ve hedef masa aynı olamaz." });
+
+        var sourceTable = await db.Tables.FindAsync(dto.SourceTableId);
+        var targetTable = await db.Tables.FindAsync(dto.TargetTableId);
+
+        if (sourceTable == null || targetTable == null)
+            return Results.NotFound(new { message = "Masa bulunamadı." });
+
+        if (targetTable.Status == "Dolu" || targetTable.Status == "Occupied")
+            return Results.BadRequest(new { message = "Hedef masa zaten dolu!" });
+
+        var orders = await db.Orders.Where(o => o.TableId == dto.SourceTableId && o.Status != "Kapatıldı").ToListAsync();
+
+        foreach (var order in orders)
+        {
+            order.TableId = targetTable.Id;
+            order.TableNumber = targetTable.TableNumber;
+        }
+
+        targetTable.Status = "Dolu";
+        targetTable.CurrentTotal = sourceTable.CurrentTotal;
+
+        sourceTable.Status = "Boş";
+        sourceTable.CurrentTotal = 0;
+
+        await db.SaveChangesAsync();
+        await hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+        return Results.Ok(new { message = "Masa başarıyla taşındı." });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(ex.InnerException?.Message ?? ex.Message);
+    }
+});
+
+// 10. Masa Birleştirme Endpoint'i
+app.MapPost("/api/Restaurant/merge-tables", async (TableMoveDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
+{
+    try
+    {
+        if (dto.SourceTableId == dto.TargetTableId)
+            return Results.BadRequest(new { message = "Aynı masalar birleştirilemez." });
+
+        var sourceTable = await db.Tables.FindAsync(dto.SourceTableId);
+        var targetTable = await db.Tables.FindAsync(dto.TargetTableId);
+
+        if (sourceTable == null || targetTable == null)
+            return Results.NotFound(new { message = "Masa bulunamadı." });
+
+        if (sourceTable.Status == "Boş" || sourceTable.Status == "Empty")
+            return Results.BadRequest(new { message = "Kaynak masada aktif hesap bulunmuyor." });
+
+        var orders = await db.Orders.Where(o => o.TableId == dto.SourceTableId && o.Status != "Kapatıldı").ToListAsync();
+
+        foreach (var order in orders)
+        {
+            order.TableId = targetTable.Id;
+            order.TableNumber = targetTable.TableNumber;
+        }
+
+        targetTable.Status = "Dolu";
+        targetTable.CurrentTotal += sourceTable.CurrentTotal;
+
+        sourceTable.Status = "Boş";
+        sourceTable.CurrentTotal = 0;
+
+        await db.SaveChangesAsync();
+        await hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+        return Results.Ok(new { message = "Masalar başarıyla birleştirildi." });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(ex.InnerException?.Message ?? ex.Message);
+    }
+});
+
+// 11. Siparişi İptal Et, Nedeni Kaydet ve Masa Boşaltma Kontrolü Yap
+app.MapPost("/api/Restaurant/cancel-order/{id}", async (int id, CancelOrderDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
+{
+    try
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order == null) return Results.NotFound(new { message = "Sipariş bulunamadı." });
+
+        order.Status = "İptal Edildi";
+        order.CancelReason = string.IsNullOrWhiteSpace(dto?.Reason) ? "Belirtilmedi" : dto.Reason;
+
+        var table = await db.Tables.FindAsync(order.TableId);
+        if (table != null)
+        {
+            table.CurrentTotal = Math.Max(0, table.CurrentTotal - order.TotalAmount);
+
+            // İptal edilen bu sipariş hariç masada kalan aktif sipariş sayısını kontrol ediyoruz
+            var activeOrdersCount = await db.Orders
+                .Where(o => o.TableId == table.Id && o.Id != order.Id && o.Status != "Kapatıldı" && o.Status != "İptal Edildi")
+                .CountAsync();
+
+            // Eğer hiç aktif ürün kalmadıysa ya da tutar 0'a eşitse masa Boş durumuna döner
+            if (activeOrdersCount == 0 || table.CurrentTotal <= 0)
+            {
+                table.Status = "Boş";
+                table.CurrentTotal = 0;
+            }
+        }
+
+        await db.SaveChangesAsync();
+        await hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+        return Results.Ok(new { message = "Sipariş iptal edildi." });
     }
     catch (Exception ex)
     {
@@ -293,3 +420,32 @@ catch (Exception ex)
 }
 
 app.Run();
+
+// ==========================================
+// DTO SINIFLARI
+// ==========================================
+public class TableMoveDto
+{
+    public int SourceTableId { get; set; }
+    public int TargetTableId { get; set; }
+}
+
+public class CancelOrderDto
+{
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class OrderCreateDto
+{
+    public int TableId { get; set; }
+    public string TableNumber { get; set; } = string.Empty;
+    public string WaiterName { get; set; } = string.Empty;
+    public List<OrderItemDto> Items { get; set; } = new();
+}
+
+public class OrderItemDto
+{
+    public string Name { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public int Quantity { get; set; }
+}

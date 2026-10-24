@@ -17,6 +17,9 @@ namespace GarsonCep.API.Models
         public string? WaiterName { get; set; }
         public string? ItemsDescription { get; set; }
 
+        // Yeni Eklenen Alan: Sipariş İptal Nedeni
+        public string? CancelReason { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
         public List<OrderItem> OrderItems { get; set; } = new();

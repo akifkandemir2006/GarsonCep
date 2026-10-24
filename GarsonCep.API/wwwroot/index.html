@@ -8,6 +8,37 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Microsoft SignalR CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+    <style>
+        /* Yazdırma Sırasında Çıkacak Termal Fiş Tasarımı */
+        @media print {
+            body * {
+                display: none !important;
+            }
+
+            #printableReceipt, #printableReceipt * {
+                display: block !important;
+                visibility: visible !important;
+            }
+
+            #printableReceipt {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 80mm;
+                margin: 0;
+                padding: 10px;
+                background: white !important;
+                color: black !important;
+                font-family: monospace;
+                font-size: 12px;
+            }
+
+                #printableReceipt .print-flex {
+                    display: flex !important;
+                    justify-content: space-between !important;
+                }
+        }
+    </style>
 </head>
 <body class="bg-gray-100 h-screen flex overflow-hidden font-sans">
 
@@ -89,25 +120,141 @@
             <div class="p-6 border-b flex justify-between items-center bg-gray-50">
                 <div>
                     <h3 id="modalTableTitle" class="text-xl font-bold text-gray-800">Masa Adisyonu</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Bu masaya ait tüm sipariş ve ürün detayları</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Bu masaya ait aktif sipariş ve ürün detayları</p>
                 </div>
                 <button onclick="closeModal()" class="w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center text-gray-700 font-bold transition">✕</button>
             </div>
             <div id="modalOrderContent" class="p-6 overflow-y-auto space-y-4 flex-1"></div>
-            <div class="p-6 border-t bg-gray-50 flex justify-between items-center">
+
+            <!-- Modal Alt Buton Grubu -->
+            <div class="p-4 sm:p-6 border-t bg-gray-50 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div>
                     <span class="text-xs text-gray-500 block">Toplam Tutar</span>
                     <span id="modalTotalAmount" class="text-xl font-bold text-orange-600">0.00 ₺</span>
                 </div>
-                <div class="flex space-x-2">
-                    <button id="modalActionBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition">
-                        Ürün Ekle
+                <div class="flex items-center gap-2 flex-wrap justify-end">
+                    <button id="modalActionBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2.5 rounded-xl text-xs font-semibold transition">
+                        + Ürün Ekle
                     </button>
-                    <button id="modalCloseAccountBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
-                        💳 Hesabı Al & Kapat
+                    <button onclick="openMoveTableModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
+                        🔀 Taşı
+                    </button>
+                    <button onclick="openMergeTableModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
+                        🔗 Birleştir
+                    </button>
+                    <button id="modalCloseAccountBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
+                        💳 Hesabı Kapat
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Masa Taşıma / Birleştirme Seçim Modalı -->
+    <div id="transferModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 id="transferModalTitle" class="text-lg font-bold text-gray-800">Masa İşlemi</h3>
+                <button onclick="closeTransferModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+            </div>
+
+            <div class="space-y-4 mb-6">
+                <p id="transferModalDesc" class="text-xs text-gray-500">Lütfen işlem yapmak istediğiniz hedef masayı seçin:</p>
+                <div id="targetTablesList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <!-- Dinamik Hedef Masalar -->
+                </div>
+            </div>
+
+            <button onclick="closeTransferModal()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-semibold text-sm transition">
+                Vazgeç
+            </button>
+        </div>
+    </div>
+
+    <!-- Sipariş İptal Nedeni Modalı -->
+    <div id="cancelReasonModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Sipariş İptal Nedeni</h3>
+                <button onclick="closeCancelReasonModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+            </div>
+
+            <div class="space-y-3 mb-6">
+                <p class="text-xs text-gray-500">Lütfen bu siparişin neden iptal edildiğini seçin veya yazın:</p>
+                <div class="space-y-2">
+                    <button onclick="selectCancelReason('Müşteri vazgeçti')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Müşteri vazgeçti</button>
+                    <button onclick="selectCancelReason('Yanlış ürün girildi')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Yanlış ürün girildi</button>
+                    <button onclick="selectCancelReason('Mutfak hazırlayamıyor')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Mutfak hazırlayamıyor</button>
+                </div>
+                <input type="text" id="customCancelReason" placeholder="Diğer / Özel neden yazın..." class="w-full bg-gray-50 border rounded-xl px-3 py-2 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-rose-500 mt-2">
+            </div>
+
+            <div class="flex space-x-2">
+                <button onclick="closeCancelReasonModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-semibold text-xs transition">Vazgeç</button>
+                <button onclick="confirmCancelOrder()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl font-semibold text-xs transition shadow-sm">İptali Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ödeme ve Fiş Seçim Modalı -->
+    <div id="paymentModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
+            <div class="flex justify-between items-center border-b pb-4 mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Ödeme ve Adisyon Fişi</h3>
+                <button onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+            </div>
+
+            <div class="space-y-4 mb-6">
+                <div>
+                    <span class="text-xs text-gray-500 block">Ödenecek Toplam Tutar</span>
+                    <span id="paymentModalTotal" class="text-2xl font-bold text-orange-600">0.00 ₺</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-2">Ödeme Yöntemi Seçin</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="selectPaymentMethod('Nakit', this)" class="payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition">💵 Nakit</button>
+                        <button onclick="selectPaymentMethod('Kredi Kartı', this)" class="payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300">💳 Kredi Kartı</button>
+                        <button onclick="selectPaymentMethod('Multinet/Sodexo', this)" class="payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300">🎫 Yemek Kartı</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex space-x-3">
+                <button onclick="printReceipt()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-semibold text-sm transition flex items-center justify-center space-x-1">
+                    <span>🖨️</span> <span>Fiş Yazdır</span>
+                </button>
+                <button onclick="confirmCloseAccount()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm transition shadow-sm flex items-center justify-center space-x-1">
+                    <span>✓</span> <span>Ödemeyi Al & Kapat</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gizli Yazdırılabilir Adisyon Fişi Şablonu -->
+    <div id="printableReceipt" class="hidden font-mono text-gray-800 p-6 max-w-sm mx-auto bg-white">
+        <div class="text-center border-b pb-4 mb-4">
+            <h2 class="text-xl font-bold">GARSONCEP CAFE & RESTAURANT</h2>
+            <p class="text-xs text-gray-500">Mali Değeri Yoktur - Adisyon Fişi</p>
+        </div>
+        <div class="mb-4 text-xs space-y-1">
+            <div class="flex justify-between"><span id="receiptTableNo">Masa: -</span> <span id="receiptDate">-</span></div>
+            <div class="flex justify-between"><span>Garson: <strong id="receiptWaiter">-</strong></span> <span id="receiptPaymentType">Ödeme: Nakit</span></div>
+        </div>
+        <div class="border-b pb-2 mb-2 text-xs font-bold flex justify-between">
+            <span>Ürün / Açıklama</span>
+            <span>Tutar</span>
+        </div>
+        <div id="receiptItemsList" class="space-y-2 text-xs border-b pb-4 mb-4">
+            <!-- Dinamik Ürünler -->
+        </div>
+        <div class="flex justify-between font-bold text-sm mb-6">
+            <span>TOPLAM:</span>
+            <span id="receiptTotalAmount">0.00 ₺</span>
+        </div>
+        <div class="text-center text-xs text-gray-500 space-y-1">
+            <p>Bizi tercih ettiğiniz için teşekkür ederiz!</p>
+            <p>Yine bekleriz...</p>
         </div>
     </div>
 
@@ -115,6 +262,11 @@
     <script>
                 let signalRConnection = null;
                 let currentActiveTab = 'tables';
+                let selectedTableForPayment = null;
+                let selectedPaymentMethod = 'Nakit';
+                let currentTableOrdersCache = [];
+                let selectedOrderIdForCancel = null;
+                let chosenCancelReason = 'Müşteri vazgeçti';
 
                 document.addEventListener("DOMContentLoaded", () => {
                     const loggedInGarson = localStorage.getItem('garsonName') || 'Personel';
@@ -233,8 +385,9 @@
                     });
                 }
 
-                // Masa Detay Modalı (Adisyon Görünümü - Sadece Kapatılmamış Siparişler)
+                // Masa Detay Modalı (Adisyon Görünümü)
                 async function openTableDetails(table) {
+                    selectedTableForPayment = table;
                     document.getElementById('modalTableTitle').innerText = `${table.tableNumber} - Adisyon Detayı`;
                     document.getElementById('modalTotalAmount').innerText = `${table.currentTotal ? table.currentTotal.toFixed(2) : '0.00'} ₺`;
 
@@ -242,15 +395,8 @@
                         window.location.href = `order.html?tableId=${table.id}&tableNumber=${encodeURIComponent(table.tableNumber)}`;
                     };
 
-                    document.getElementById('modalCloseAccountBtn').onclick = async () => {
-                        if (!confirm(`${table.tableNumber} numaralı masanın hesabı kapatılacak. Onaylıyor musunuz?`)) return;
-                        try {
-                            let res = await fetch(`/api/Restaurant/close-table/${table.id}`, { method: 'POST' });
-                            if (res.ok) {
-                                closeModal();
-                                fetchTables();
-                            }
-                        } catch (e) { console.error("Hesap kapatma hatası:", e); }
+                    document.getElementById('modalCloseAccountBtn').onclick = () => {
+                        openPaymentModal(table);
                     };
 
                     const contentContainer = document.getElementById('modalOrderContent');
@@ -261,12 +407,13 @@
                         let response = await fetch(`/api/Restaurant/table-details/${table.id}`);
                         let data = await response.json();
 
-                        // Sadece 'Kapatıldı' olmayan tüm siparişleri listele (Teslim edilenler ekranda görünmeye devam eder)
                         const rawOrders = Array.isArray(data) ? data : (data.orders || []);
                         const tableOrders = rawOrders.filter(o => {
                             const status = (o.status || o.Status || '').trim();
-                            return status !== 'Kapatıldı';
+                            return status !== 'Kapatıldı' && status !== 'İptal Edildi';
                         });
+
+                        currentTableOrdersCache = tableOrders;
 
                         if (tableOrders.length === 0) {
                             contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500">Aktif sipariş bulunmuyor.</div>`;
@@ -287,7 +434,10 @@
                                 </div>
                                 <div class="flex justify-between items-center pt-1 text-gray-500">
                                     <span>Garson: <strong class="text-gray-800">${order.waiterName || order.WaiterName || 'Personel'}</strong></span>
-                                    <span class="font-bold text-orange-600">${order.totalAmount || order.TotalAmount ? (order.totalAmount || order.TotalAmount).toFixed(2) + ' ₺' : ''}</span>
+                                    <div class="flex items-center space-x-2">
+                                        <span class="font-bold text-orange-600">${order.totalAmount || order.TotalAmount ? (order.totalAmount || order.TotalAmount).toFixed(2) + ' ₺' : ''}</span>
+                                        <button onclick="openCancelReasonModal(${order.id})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1 rounded-lg font-semibold transition">İptal Et</button>
+                                    </div>
                                 </div>
                             `;
                             contentContainer.appendChild(orderCard);
@@ -295,6 +445,216 @@
                     } catch (error) {
                         console.error("Detay yükleme hatası:", error);
                         contentContainer.innerHTML = `<div class="text-center py-8 text-rose-500">Detaylar yüklenemedi.</div>`;
+                    }
+                }
+
+                // Masa Taşıma Modalını Aç
+                async function openMoveTableModal() {
+                    if (!selectedTableForPayment) return;
+                    document.getElementById('transferModalTitle').innerText = `${selectedTableForPayment.tableNumber} - Masa Taşı`;
+                    document.getElementById('transferModalDesc').innerText = `Siparişlerin taşınacağı BOŞ bir hedef masa seçin:`;
+
+                    let res = await fetch('/api/Restaurant/tables');
+                    let tables = await res.json();
+
+                    const container = document.getElementById('targetTablesList');
+                    container.innerHTML = '';
+
+                    tables.filter(t => t.id !== selectedTableForPayment.id && (t.status === 'Boş' || t.status === 'Empty')).forEach(t => {
+                        const btn = document.createElement('button');
+                        btn.className = "w-full text-left bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
+                        btn.innerHTML = `<span>${t.tableNumber}</span> <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">Boş</span>`;
+                        btn.onclick = () => executeMoveTable(selectedTableForPayment.id, t.id);
+                        container.appendChild(btn);
+                    });
+
+                    if (container.innerHTML === '') {
+                        container.innerHTML = `<div class="text-center text-gray-400 py-4">Taşınabilecek boş masa bulunmuyor.</div>`;
+                    }
+
+                    document.getElementById('transferModal').classList.remove('hidden');
+                }
+
+                // Masa Birleştirme Modalını Aç
+                async function openMergeTableModal() {
+                    if (!selectedTableForPayment) return;
+                    document.getElementById('transferModalTitle').innerText = `${selectedTableForPayment.tableNumber} - Masa Birleştir`;
+                    document.getElementById('transferModalDesc').innerText = `Hesabın aktarılacağı DOLU bir hedef masa seçin:`;
+
+                    let res = await fetch('/api/Restaurant/tables');
+                    let tables = await res.json();
+
+                    const container = document.getElementById('targetTablesList');
+                    container.innerHTML = '';
+
+                    tables.filter(t => t.id !== selectedTableForPayment.id && (t.status === 'Dolu' || t.status === 'Occupied')).forEach(t => {
+                        const btn = document.createElement('button');
+                        btn.className = "w-full text-left bg-gray-50 hover:bg-purple-50 hover:text-purple-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
+                        btn.innerHTML = `<span>${t.tableNumber} (${t.currentTotal.toFixed(2)} ₺)</span> <span class="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded">Dolu</span>`;
+                        btn.onclick = () => executeMergeTable(selectedTableForPayment.id, t.id);
+                        container.appendChild(btn);
+                    });
+
+                    if (container.innerHTML === '') {
+                        container.innerHTML = `<div class="text-center text-gray-400 py-4">Birleştirilebilecek dolu başka masa bulunmuyor.</div>`;
+                    }
+
+                    document.getElementById('transferModal').classList.remove('hidden');
+                }
+
+                function closeTransferModal() {
+                    document.getElementById('transferModal').classList.add('hidden');
+                }
+
+                // Sipariş İptal Nedeni Modalı Fonksiyonları
+                function openCancelReasonModal(orderId) {
+                    selectedOrderIdForCancel = orderId;
+                    document.getElementById('customCancelReason').value = '';
+                    document.getElementById('cancelReasonModal').classList.remove('hidden');
+                }
+
+                function closeCancelReasonModal() {
+                    document.getElementById('cancelReasonModal').classList.add('hidden');
+                    selectedOrderIdForCancel = null;
+                }
+
+                function selectCancelReason(reason) {
+                    chosenCancelReason = reason;
+                    document.getElementById('customCancelReason').value = reason;
+                }
+
+                async function confirmCancelOrder() {
+                    if (!selectedOrderIdForCancel) return;
+
+                    const customInput = document.getElementById('customCancelReason').value.trim();
+                    const finalReason = customInput.length > 0 ? customInput : chosenCancelReason;
+
+                    try {
+                        let res = await fetch(`/api/Restaurant/cancel-order/${selectedOrderIdForCancel}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ reason: finalReason })
+                        });
+
+                        if (res.ok) {
+                            closeCancelReasonModal();
+                            closeModal();
+                            fetchTables();
+                        } else {
+                            alert("Sipariş iptal edilirken hata oluştu.");
+                        }
+                    } catch (e) {
+                        console.error("İptal hatası:", e);
+                    }
+                }
+
+                // Masa Taşıma İşlemini Çalıştır
+                async function executeMoveTable(sourceId, targetId) {
+                    try {
+                        let res = await fetch('/api/Restaurant/move-table', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
+                        });
+                        if (res.ok) {
+                            closeTransferModal();
+                            closeModal();
+                            fetchTables();
+                        }
+                    } catch (e) {
+                        console.error("Masa taşıma hatası:", e);
+                    }
+                }
+
+                // Masa Birleştirme İşlemini Çalıştır
+                async function executeMergeTable(sourceId, targetId) {
+                    if (!confirm("Bu iki masanın hesabı birleştirilecek. Onaylıyor musunuz?")) return;
+                    try {
+                        let res = await fetch('/api/Restaurant/merge-tables', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
+                        });
+                        if (res.ok) {
+                            closeTransferModal();
+                            closeModal();
+                            fetchTables();
+                        }
+                    } catch (e) {
+                        console.error("Masa birleştirme hatası:", e);
+                    }
+                }
+
+                // Ödeme Modalını Aç
+                function openPaymentModal(table) {
+                    document.getElementById('paymentModalTotal').innerText = `${table.currentTotal ? table.currentTotal.toFixed(2) : '0.00'} ₺`;
+                    document.getElementById('paymentModal').classList.remove('hidden');
+                }
+
+                function closePaymentModal() {
+                    document.getElementById('paymentModal').classList.add('hidden');
+                }
+
+                // Ödeme Yöntemi Seçimi
+                function selectPaymentMethod(method, btnElement) {
+                    selectedPaymentMethod = method;
+                    document.querySelectorAll('.payment-btn').forEach(btn => {
+                        btn.className = "payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300";
+                    });
+                    btnElement.className = "payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition";
+                }
+
+                // Fiş Yazdırma
+                function printReceipt() {
+                    if (!selectedTableForPayment) return;
+
+                    document.getElementById('receiptTableNo').innerText = `Masa: ${selectedTableForPayment.tableNumber}`;
+                    document.getElementById('receiptDate').innerText = new Date().toLocaleString('tr-TR');
+                    document.getElementById('receiptWaiter').innerText = localStorage.getItem('garsonName') || 'Personel';
+                    document.getElementById('receiptPaymentType').innerText = `Ödeme: ${selectedPaymentMethod}`;
+                    document.getElementById('receiptTotalAmount').innerText = `${selectedTableForPayment.currentTotal ? selectedTableForPayment.currentTotal.toFixed(2) : '0.00'} ₺`;
+
+                    const listContainer = document.getElementById('receiptItemsList');
+                    listContainer.innerHTML = '';
+
+                    if (currentTableOrdersCache.length === 0) {
+                        listContainer.innerHTML = `<div style="text-align: center;">Aktif ürün bulunmuyor</div>`;
+                    } else {
+                        currentTableOrdersCache.forEach(order => {
+                            const row = document.createElement('div');
+                            row.className = "print-flex";
+                            row.style.cssText = "display: flex; justify-content: space-between; margin-bottom: 6px;";
+
+                            const desc = order.itemsDescription || order.ItemsDescription || 'Ürün';
+                            const amount = order.totalAmount || order.TotalAmount ? (order.totalAmount || order.TotalAmount).toFixed(2) + ' ₺' : '';
+
+                            row.innerHTML = `
+                                <span style="width: 70%; word-break: break-word;">${desc}</span>
+                                <span style="width: 30%; text-align: right; font-weight: bold;">${amount}</span>
+                            `;
+                            listContainer.appendChild(row);
+                        });
+                    }
+
+                    setTimeout(() => {
+                        window.print();
+                    }, 200);
+                }
+
+                // Ödemeyi Al ve Hesabı Kapat
+                async function confirmCloseAccount() {
+                    if (!selectedTableForPayment) return;
+                    if (!confirm(`${selectedTableForPayment.tableNumber} numaralı masanın (${selectedPaymentMethod}) ödemesi alınarak hesabı kapatılacak. Onaylıyor musunuz?`)) return;
+
+                    try {
+                        let res = await fetch(`/api/Restaurant/close-table/${selectedTableForPayment.id}`, { method: 'POST' });
+                        if (res.ok) {
+                            closePaymentModal();
+                            closeModal();
+                            fetchTables();
+                        }
+                    } catch (e) {
+                        console.error("Hesap kapatma hatası:", e);
                     }
                 }
 
@@ -425,7 +785,7 @@
                     });
                 }
 
-                // Sipariş Durumu Güncelle (Mutfak & Teslimat)
+                // Sipariş Durumu Güncelle
                 async function updateOrderStatus(orderId, newStatus) {
                     try {
                         let response = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
