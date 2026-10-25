@@ -74,7 +74,7 @@ app.MapGet("/api/Restaurant/products", async (AppDbContext db) =>
     }
 });
 
-// 3. Masa Detayları ve Adisyon Siparişlerini Getir (Sadece Kapatılanlar Hariç)
+// 3. Masa Detayları ve Adisyon Siparişlerini Getir
 app.MapGet("/api/Restaurant/table-details/{id}", async (int id, AppDbContext db) =>
 {
     try
@@ -157,7 +157,7 @@ app.MapPost("/api/Restaurant/update-table/{id}", async (int id, TableUpdateDto u
     }
 });
 
-// 6. Mutfak Siparişlerini Listele
+// 6. Mutfak ve Teslimat Siparişlerini Listele (Kapatılanlar ve İptaller Hariç)
 app.MapGet("/api/Restaurant/kitchen-orders", async (AppDbContext db) =>
 {
     try
@@ -187,7 +187,7 @@ app.MapGet("/api/Restaurant/kitchen-orders", async (AppDbContext db) =>
     }
 });
 
-// 7. Yeni Sipariş Oluştur (Sepetteki her ürünü ayrı birer kayıt olarak mutfağa gönderir)
+// 7. Yeni Sipariş Oluştur
 app.MapPost("/api/Restaurant/create-order", async (OrderCreateDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
 {
     if (dto == null || dto.Items == null || dto.Items.Count == 0)
@@ -222,7 +222,7 @@ app.MapPost("/api/Restaurant/create-order", async (OrderCreateDto dto, AppDbCont
     }
 });
 
-// 8. Sipariş Durumunu Güncelle (Mutfak / Teslimat)
+// 8. Sipariş Durumunu Güncelle
 app.MapPost("/api/Restaurant/update-order-status/{id}", async (int id, OrderStatusUpdateDto dto, AppDbContext db, IHubContext<OrderHub> hubContext) =>
 {
     try
@@ -343,12 +343,10 @@ app.MapPost("/api/Restaurant/cancel-order/{id}", async (int id, CancelOrderDto d
         {
             table.CurrentTotal = Math.Max(0, table.CurrentTotal - order.TotalAmount);
 
-            // İptal edilen bu sipariş hariç masada kalan aktif sipariş sayısını kontrol ediyoruz
             var activeOrdersCount = await db.Orders
                 .Where(o => o.TableId == table.Id && o.Id != order.Id && o.Status != "Kapatıldı" && o.Status != "İptal Edildi")
                 .CountAsync();
 
-            // Eğer hiç aktif ürün kalmadıysa ya da tutar 0'a eşitse masa Boş durumuna döner
             if (activeOrdersCount == 0 || table.CurrentTotal <= 0)
             {
                 table.Status = "Boş";
@@ -377,7 +375,6 @@ try
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         context.Database.EnsureCreated();
 
-        // Varsayılan Masalar
         if (!context.Tables.Any())
         {
             for (int i = 1; i <= 8; i++)
@@ -387,7 +384,6 @@ try
             context.SaveChanges();
         }
 
-        // Menü Ürünleri Seed
         if (!context.Products.Any())
         {
             var menuProducts = new List<Product>
