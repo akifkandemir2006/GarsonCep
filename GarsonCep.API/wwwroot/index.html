@@ -532,7 +532,12 @@
                     const container = document.getElementById('targetTablesList');
                     container.innerHTML = '';
 
-                    tables.filter(t => t.id !== selectedTableForPayment.id && (t.status === 'Boş' || t.status === 'Empty')).forEach(t => {
+                    tables.filter(t => {
+                        if (t.id === selectedTableForPayment.id) return false;
+                        const status = (t.status || '').trim().toLowerCase();
+                        const isOccupied = status === 'dolu' || status === 'occupied' || (t.currentTotal && t.currentTotal > 0);
+                        return !isOccupied;
+                    }).forEach(t => {
                         const btn = document.createElement('button');
                         btn.className = "w-full text-left bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
                         btn.innerHTML = `<span>${t.tableNumber}</span> <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">Boş</span>`;
