@@ -10,9 +10,17 @@
     {
         public int TableId { get; set; }
         public string TableNumber { get; set; } = string.Empty;
-        public string ItemsDescription { get; set; } = string.Empty;
-        public decimal TotalAmount { get; set; }
         public string WaiterName { get; set; } = string.Empty;
+
+        // Servis katmanının beklediği ürün listesi ve öğe tanımı
+        public List<OrderItemDto> Items { get; set; } = new();
+    }
+
+    public class OrderItemDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public int Quantity { get; set; }
     }
 
     public class OrderStatusUpdateDto

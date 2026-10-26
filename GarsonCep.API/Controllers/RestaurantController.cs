@@ -1,0 +1,126 @@
+﻿using GarsonCep.API.Hubs;
+using GarsonCep.API.Models;
+using GarsonCep.API.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+
+namespace GarsonCep.API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class RestaurantController : ControllerBase
+    {
+        private readonly IRestaurantService _restaurantService;
+        private readonly IHubContext<OrderHub> _hubContext;
+
+        public RestaurantController(IRestaurantService restaurantService, IHubContext<OrderHub> hubContext)
+        {
+            _restaurantService = restaurantService;
+            _hubContext = hubContext;
+        }
+
+        [HttpGet("tables")]
+        public async Task<IActionResult> GetTables()
+        {
+            var tables = await _restaurantService.GetAllTablesAsync();
+            return Ok(tables);
+        }
+
+        [HttpGet("products")]
+        public async Task<IActionResult> GetProducts()
+        {
+            var products = await _restaurantService.GetAvailableProductsAsync();
+            return Ok(products);
+        }
+
+        [HttpGet("table-details/{tableId}")]
+        public async Task<IActionResult> GetTableDetails(int tableId)
+        {
+            var details = await _restaurantService.GetTableDetailsAsync(tableId);
+            if (details == null) return NotFound(new { message = "Masa bulunamadı." });
+            return Ok(details);
+        }
+
+        [HttpPost("close-table/{tableId}")]
+        public async Task<IActionResult> CloseTable(int tableId)
+        {
+            var success = await _restaurantService.CloseTableAsync(tableId);
+            if (!success) return NotFound(new { message = "Masa bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true });
+        }
+
+        [HttpPost("update-table/{tableId}")]
+        public async Task<IActionResult> UpdateTable(int tableId, [FromBody] TableUpdateDto updateDto)
+        {
+            var success = await _restaurantService.UpdateTableAsync(tableId, updateDto);
+            if (!success) return NotFound(new { message = "Masa bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true });
+        }
+
+        [HttpGet("kitchen-orders")]
+        public async Task<IActionResult> GetKitchenOrders()
+        {
+            var orders = await _restaurantService.GetKitchenOrdersAsync();
+            return Ok(orders);
+        }
+
+        [HttpPost("create-order")]
+        public async Task<IActionResult> CreateOrder([FromBody] OrderCreateDto dto)
+        {
+            var success = await _restaurantService.CreateOrderAsync(dto);
+            if (!success) return BadRequest(new { message = "Sipariş oluşturulamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true });
+        }
+
+        [HttpPost("update-order-status/{orderId}")]
+        public async Task<IActionResult> UpdateOrderStatus(int orderId, [FromBody] StatusUpdateDto dto)
+        {
+            var success = await _restaurantService.UpdateOrderStatusAsync(orderId, dto.Status);
+            if (!success) return NotFound(new { message = "Sipariş bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true });
+        }
+
+        [HttpPost("move-table")]
+        public async Task<IActionResult> MoveTable([FromBody] TableTransferDto dto)
+        {
+            var result = await _restaurantService.MoveTableAsync(dto.SourceTableId, dto.TargetTableId);
+            if (!result.Success) return BadRequest(new { message = result.Message });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = result.Message });
+        }
+
+        [HttpPost("merge-tables")]
+        public async Task<IActionResult> MergeTables([FromBody] TableTransferDto dto)
+        {
+            var result = await _restaurantService.MergeTablesAsync(dto.SourceTableId, dto.TargetTableId);
+            if (!result.Success) return BadRequest(new { message = result.Message });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = result.Message });
+        }
+
+        [HttpPost("cancel-order/{orderId}")]
+        public async Task<IActionResult> CancelOrder(int orderId, [FromBody] CancelReasonDto dto)
+        {
+            var success = await _restaurantService.CancelOrderAsync(orderId, dto.Reason);
+            if (!success) return NotFound(new { message = "Sipariş bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true });
+        }
+    }
+
+    // Küçük DTO sınıfları
+    public class StatusUpdateDto { public string Status { get; set; } = string.Empty; }
+    public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
+    public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
+}
