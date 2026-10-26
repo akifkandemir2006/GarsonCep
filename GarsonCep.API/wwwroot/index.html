@@ -369,7 +369,6 @@
                         const grid = document.getElementById('kitchenOrdersGrid');
                         grid.innerHTML = '';
 
-                        // Sadece "Hazırlanıyor" durumundakileri mutfakta göster
                         const kitchenOrders = orders.filter(o => o.status === 'Hazırlanıyor');
 
                         if (!kitchenOrders || kitchenOrders.length === 0) {
@@ -422,7 +421,6 @@
                         const grid = document.getElementById('deliveryOrdersGrid');
                         grid.innerHTML = '';
 
-                        // Sadece "Hazır" durumundakileri teslimatta göster
                         const readyOrders = orders.filter(o => o.status === 'Hazır');
 
                         if (!readyOrders || readyOrders.length === 0) {
@@ -462,6 +460,11 @@
 
                     document.getElementById('modalActionBtn').onclick = () => {
                         window.location.href = `order.html?tableId=${table.id}&tableNumber=${encodeURIComponent(table.tableNumber)}`;
+                    };
+
+                    const closeAccountBtn = document.getElementById('modalCloseAccountBtn');
+                    closeAccountBtn.onclick = () => {
+                        openPaymentModal(table);
                     };
 
                     const contentContainer = document.getElementById('modalOrderContent');
