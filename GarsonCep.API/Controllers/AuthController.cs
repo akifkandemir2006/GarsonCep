@@ -1,12 +1,18 @@
-﻿using GarsonCep.API.Models;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GarsonCep.API.Data;
+using GarsonCep.API.Models;
 
 namespace GarsonCep.API.Controllers
 {
-    [Route("api/[controller]")]
+    public class LoginDto
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
     [ApiController]
+    [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -16,46 +22,31 @@ namespace GarsonCep.API.Controllers
             _context = context;
         }
 
-        // Dto: Giriş isteği için dışarıdan alacağımız model
-        public class LoginDto
-        {
-            public string? Username { get; set; }
-            public string? Password { get; set; }
-            public string? PinCode { get; set; }
-        }
-
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto model)
+        public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
-            User? user = null;
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
+                return BadRequest(new { message = "Lütfen kullanıcı adı ve şifre giriniz." });
 
-            // Eğer PIN kodu ile giriş yapılıyorsa
-            if (!string.IsNullOrEmpty(model.PinCode))
-            {
-                user = await _context.Users
-                    .Include(u => u.Role)
-                    .FirstOrDefaultAsync(u => u.PinCode == model.PinCode && u.IsActive);
-            }
-            // Normal kullanıcı adı ve şifre ile giriş yapılıyorsa
-            else if (!string.IsNullOrEmpty(model.Username) && !string.IsNullOrEmpty(model.Password))
-            {
-                user = await _context.Users
-                    .Include(u => u.Role)
-                    .FirstOrDefaultAsync(u => u.Username == model.Username && u.PasswordHash == model.Password && u.IsActive);
-            }
+            // Kullanıcı adı karşılaştırmasını büyük/küçük harf duyarsız (ToLower) ve boşluklardan arındırarak yapıyoruz
+            var inputUsername = dto.Username.Trim().ToLower();
+            var inputPassword = dto.Password.Trim();
 
-            if (user == null)
+            var user = await _context.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Username.ToLower() == inputUsername && u.IsActive);
+
+            if (user == null || user.PasswordHash != inputPassword)
             {
-                return Unauthorized(new { message = "Kullanıcı adı, şifre veya PIN kodu hatalı!" });
+                return BadRequest(new { message = "Kullanıcı adı veya şifre hatalı." });
             }
 
-            // Başarılı giriş
             return Ok(new
             {
-                message = "Giriş başarılı",
-                userId = user.Id,
+                id = user.Id,
+                username = user.Username,
                 fullName = user.FullName,
-                role = user.Role?.Name
+                role = user.Role != null ? user.Role.Name : "Garson"
             });
         }
     }

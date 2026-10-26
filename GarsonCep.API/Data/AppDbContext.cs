@@ -15,5 +15,30 @@ namespace GarsonCep.API.Data
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // Sistem temel rollerini tanımlıyoruz
+            modelBuilder.Entity<Role>().HasData(
+                new Role { Id = 1, Name = "Admin" },
+                new Role { Id = 2, Name = "Garson" }
+            );
+
+            // Varsayılan yönetici hesabını ekliyoruz
+            modelBuilder.Entity<User>().HasData(
+                new User
+                {
+                    Id = 1,
+                    Username = "admin",
+                    FullName = "Sistem Yöneticisi",
+                    PasswordHash = "123", // İlk giriş için geçici şifre
+                    PinCode = "1234",
+                    RoleId = 1, // 1 -> Admin Rolü
+                    IsActive = true
+                }
+            );
+        }
     }
 }

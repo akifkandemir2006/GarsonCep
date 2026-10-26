@@ -1,14 +1,190 @@
-﻿namespace GarsonCep.API.Models
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using GarsonCep.API.Data;
+using GarsonCep.API.Models;
+
+namespace GarsonCep.API.Controllers
 {
-    public class User
+    [ApiController]
+    [Route("api/[controller]")]
+    public class AdminController : ControllerBase
     {
-        public int Id { get; set; }
-        public string Username { get; set; } = string.Empty;
-        public string FullName { get; set; } = string.Empty;
-        public string PasswordHash { get; set; } = string.Empty;
-        public string PinCode { get; set; } = string.Empty;
-        public bool IsActive { get; set; } = true; // <-- Bu satırı ekleyin
-        public int RoleId { get; set; }
-        public Role? Role { get; set; }
+        private readonly AppDbContext _context;
+
+        public AdminController(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        // 1. ÖZET DÖNEMSEL CİRO VE GENEL İSTATİSTİKLER
+        [HttpGet("dashboard-summary")]
+        public async Task<IActionResult> GetDashboardSummary()
+        {
+            var today = DateTime.Today;
+            var startOfWeek = today.AddDays(-(int)today.DayOfWeek + (int)DayOfWeek.Monday);
+
+            var closedOrders = await _context.Orders
+                .Where(o => o.Status == "Kapatıldı")
+                .ToListAsync();
+
+            var dailyTurnover = closedOrders
+                .Where(o => o.CreatedAt.Date == today)
+                .Sum(o => o.TotalAmount);
+
+            var weeklyTurnover = closedOrders
+                .Where(o => o.CreatedAt.Date >= startOfWeek)
+                .Sum(o => o.TotalAmount);
+
+            var todayOrderCount = closedOrders.Count(o => o.CreatedAt.Date == today);
+
+            var cancelledOrdersCount = await _context.Orders
+                .CountAsync(o => o.Status == "İptal Edildi" && o.CreatedAt.Date == today);
+
+            return Ok(new
+            {
+                DailyTurnover = dailyTurnover,
+                WeeklyTurnover = weeklyTurnover,
+                TodayOrderCount = todayOrderCount,
+                TodayCancelledCount = cancelledOrdersCount
+            });
+        }
+
+        // 2. PERSONEL PERFORMANS RAPORU (Hangi garson kaç sipariş aldı, ne kadar ciro getirdi)
+        [HttpGet("staff-performance")]
+        public async Task<IActionResult> GetStaffPerformance()
+        {
+            var today = DateTime.Today;
+
+            var performance = await _context.Orders
+                .Where(o => o.Status == "Kapatıldı" && o.CreatedAt.Date == today)
+                .GroupBy(o => o.WaiterName)
+                .Select(g => new
+                {
+                    WaiterName = g.Key ?? "Bilinmiyor",
+                    TotalOrders = g.Count(),
+                    TotalRevenue = g.Sum(o => o.TotalAmount)
+                })
+                .OrderByDescending(x => x.TotalRevenue)
+                .ToListAsync();
+
+            return Ok(performance);
+        }
+
+        // 3. İPTAL EDİLEN SİPARİŞLER VE NEDENLERİ
+        [HttpGet("cancelled-orders")]
+        public async Task<IActionResult> GetCancelledOrders()
+        {
+            var cancelledOrders = await _context.Orders
+                .Where(o => o.Status == "İptal Edildi")
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new
+                {
+                    o.Id,
+                    o.TableNumber,
+                    o.WaiterName,
+                    o.ItemsDescription,
+                    o.TotalAmount,
+                    o.CancelReason,
+                    o.CreatedAt
+                })
+                .ToListAsync();
+
+            return Ok(cancelledOrders);
+        }
+
+        // 4. PERSONEL LİSTELEME
+        [HttpGet("users")]
+        public async Task<IActionResult> GetUsers()
+        {
+            var users = await _context.Users
+                .Include(u => u.Role)
+                .Where(u => u.IsActive)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.Username,
+                    u.FullName,
+                    RoleName = u.Role != null ? u.Role.Name : "Rol Yok",
+                    u.RoleId
+                })
+                .ToListAsync();
+
+            return Ok(users);
+        }
+
+        // 5. YENİ PERSONEL EKLEME
+        [HttpPost("users")]
+        public async Task<IActionResult> AddUser([FromBody] CreateUserDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.FullName))
+                return BadRequest(new { message = "Kullanıcı adı ve ad soyad zorunludur." });
+
+            var exists = await _context.Users.AnyAsync(u => u.Username == dto.Username);
+            if (exists)
+                return BadRequest(new { message = "Bu kullanıcı adı zaten kullanılıyor." });
+
+            var user = new User
+            {
+                Username = dto.Username,
+                FullName = dto.FullName,
+                PasswordHash = dto.Password,
+                PinCode = dto.PinCode,
+                RoleId = dto.RoleId,
+                IsActive = true
+            };
+
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Personel başarıyla eklendi." });
+        }
+
+        // 6. PERSONEL SİLME (Pasife Alma)
+        [HttpDelete("users/{id}")]
+        public async Task<IActionResult> DeleteUser(int id)
+        {
+            var user = await _context.Users.FindAsync(id);
+            if (user == null)
+                return NotFound(new { message = "Personel bulunamadı." });
+
+            user.IsActive = false; // Veri kaybını önlemek için pasife alıyoruz
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Personel silindi." });
+        }
+
+        // 7. MENÜYE ÜRÜN EKLEME
+        [HttpPost("products")]
+        public async Task<IActionResult> AddProduct([FromBody] CreateProductDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price <= 0)
+                return BadRequest(new { message = "Geçerli bir ürün adı ve fiyat giriniz." });
+
+            var product = new Product
+            {
+                Name = dto.Name,
+                Category = dto.Category,
+                Price = dto.Price
+            };
+
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Ürün menüye eklendi." });
+        }
+
+        // 8. MENÜDEN ÜRÜN SİLME
+        [HttpDelete("products/{id}")]
+        public async Task<IActionResult> DeleteProduct(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+                return NotFound(new { message = "Ürün bulunamadı." });
+
+            _context.Products.Remove(product);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Ürün menüden kaldırıldı." });
+        }
     }
 }

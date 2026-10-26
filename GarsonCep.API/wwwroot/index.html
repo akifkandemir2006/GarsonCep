@@ -41,6 +41,13 @@
 </head>
 <body class="bg-gray-100 h-screen flex overflow-hidden font-sans">
 
+    <!-- Admin Paneline Dön Butonu (Sadece Adminler İçin Sağ Üstte Sabit) -->
+    <div id="adminPanelBtnContainer" class="hidden fixed top-4 right-6 z-50">
+        <button onclick="goToAdminPanel()" class="bg-gray-900 hover:bg-black text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl transition flex items-center gap-2 border border-gray-700">
+            <span>⚙️</span> Admin Paneline Dön
+        </button>
+    </div>
+
     <!-- Sol Kenar Çubuğu (Sidebar) -->
     <aside class="w-64 bg-white border-r flex flex-col justify-between shadow-sm">
         <div>
@@ -239,500 +246,574 @@
 
     <!-- JavaScript Mantığı -->
     <script>
-                let signalRConnection = null;
-                let currentActiveTab = 'tables';
-                let selectedTableForPayment = null;
-                let selectedPaymentMethod = 'Nakit';
-                let currentTableOrdersCache = [];
-                let selectedOrderIdForCancel = null;
-                let chosenCancelReason = 'Müşteri vazgeçti';
+                        let signalRConnection = null;
+                        let currentActiveTab = 'tables';
+                        let selectedTableForPayment = null;
+                        let selectedPaymentMethod = 'Nakit';
+                        let currentTableOrdersCache = [];
+                        let selectedOrderIdForCancel = null;
+                        let chosenCancelReason = 'Müşteri vazgeçti';
 
-                document.addEventListener("DOMContentLoaded", () => {
-                    const loggedInGarson = localStorage.getItem('garsonName') || 'Personel';
-                    document.getElementById('garsonInfo').innerText = `Personel: ${loggedInGarson}`;
+                        document.addEventListener("DOMContentLoaded", () => {
+                            const loggedInGarson = localStorage.getItem('garsonName') || 'Personel';
+                            document.getElementById('garsonInfo').innerText = `Personel: ${loggedInGarson}`;
 
-                    fetchTables();
-                    initSignalR();
-                });
+                            // Admin kontrolü ve Admin Paneline Dön butonu görünürlüğü
+                            const userRole = localStorage.getItem('userRole');
+                            if (userRole === 'Admin') {
+                                const adminBtnContainer = document.getElementById('adminPanelBtnContainer');
+                                if (adminBtnContainer) {
+                                    adminBtnContainer.classList.remove('hidden');
+                                }
+                            }
 
-                async function initSignalR() {
-                    const hubUrl = window.location.origin + "/orderHub";
-                    signalRConnection = new signalR.HubConnectionBuilder()
-                        .withUrl(hubUrl)
-                        .withAutomaticReconnect()
-                        .build();
-
-                    signalRConnection.on("ReceiveOrder", () => {
-                        refreshActiveView();
-                    });
-
-                    try {
-                        await signalRConnection.start();
-                        console.log("SignalR Bağlantısı Başarılı.");
-                    } catch (err) {
-                        console.error("SignalR Bağlantı Hatası:", err);
-                        setTimeout(initSignalR, 5000);
-                    }
-                }
-
-                function switchTab(tabName) {
-                    currentActiveTab = tabName;
-
-                    ['tables', 'kitchen', 'deliveries'].forEach(tab => {
-                        const btn = document.getElementById(`btn-${tab}`);
-                        const view = document.getElementById(`view-${tab}`);
-                        if (!btn || !view) return;
-
-                        if (tab === tabName) {
-                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
-                            view.classList.remove('hidden');
-                        } else {
-                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition";
-                            view.classList.add('hidden');
-                        }
-                    });
-
-                    const pageTitle = document.getElementById('pageTitle');
-                    const connectionStatus = document.getElementById('connectionStatus');
-
-                    if (tabName === 'tables') {
-                        pageTitle.innerText = "Masa Yönetimi";
-                        connectionStatus.classList.add('hidden');
-                        fetchTables();
-                    } else if (tabName === 'kitchen') {
-                        pageTitle.innerText = "Mutfak Sipariş Paneli";
-                        connectionStatus.classList.remove('hidden');
-                        fetchKitchenOrders();
-                    } else if (tabName === 'deliveries') {
-                        pageTitle.innerText = "Teslim Edilecek Siparişler";
-                        connectionStatus.classList.add('hidden');
-                        fetchDeliveryOrders();
-                    }
-                }
-
-                function refreshActiveView() {
-                    if (currentActiveTab === 'tables') fetchTables();
-                    else if (currentActiveTab === 'kitchen') fetchKitchenOrders();
-                    else if (currentActiveTab === 'deliveries') fetchDeliveryOrders();
-                }
-
-                async function fetchTables() {
-                    try {
-                        let response = await fetch('/api/Restaurant/tables');
-                        if (!response.ok) throw new Error("Masalar yüklenemedi.");
-                        let data = await response.json();
-                        renderTables(data);
-                    } catch (error) {
-                        console.error("Masa çekme hatası:", error);
-                    }
-                }
-
-                function renderTables(tables) {
-                    const grid = document.getElementById('tableGrid');
-                    if (!grid) return;
-                    grid.innerHTML = '';
-
-                    if (!tables || tables.length === 0) {
-                        grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-10">Kayıtlı masa bulunamadı.</div>`;
-                        return;
-                    }
-
-                    tables.forEach(table => {
-                        const isOccupied = table.status === 'Dolu' || table.status === 'Occupied';
-                        const statusBg = isOccupied ? 'bg-gradient-to-br from-rose-500 to-rose-700' : 'bg-gradient-to-br from-emerald-500 to-emerald-700';
-
-                        const card = document.createElement('div');
-                        card.className = `${statusBg} text-white p-5 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between h-36 hover:opacity-95 transition transform active:scale-95`;
-                        card.onclick = async () => {
-                            if (isOccupied) await openTableDetails(table);
-                            else window.location.href = `order.html?tableId=${table.id}&tableNumber=${encodeURIComponent(table.tableNumber)}`;
-                        };
-
-                        card.innerHTML = `
-                            <div class="flex justify-between items-center">
-                                <span class="font-bold text-xl">${table.tableNumber || 'Masa'}</span>
-                                <span class="text-xs bg-white/20 px-2.5 py-1 rounded-md font-medium">${table.status || 'Boş'}</span>
-                            </div>
-                            <div class="flex justify-between items-end mt-4">
-                                <span class="text-xs opacity-80">Anlık Tutar</span>
-                                <span class="text-lg font-bold whitespace-nowrap">${table.currentTotal ? table.currentTotal.toFixed(2) : '0.00'} ₺</span>
-                            </div>
-                        `;
-                        grid.appendChild(card);
-                    });
-                }
-
-                async function fetchKitchenOrders() {
-                    try {
-                        let res = await fetch('/api/Restaurant/kitchen-orders');
-                        let orders = await res.json();
-                        const grid = document.getElementById('kitchenOrdersGrid');
-                        grid.innerHTML = '';
-
-                        const kitchenOrders = orders.filter(o => o.status === 'Hazırlanıyor');
-
-                        if (!kitchenOrders || kitchenOrders.length === 0) {
-                            grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Mutfakta bekleyen aktif sipariş yok.</div>`;
-                            return;
-                        }
-
-                        kitchenOrders.forEach(order => {
-                            const card = document.createElement('div');
-                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4";
-                            card.innerHTML = `
-                                <div class="flex justify-between items-center border-b pb-3">
-                                    <span class="font-bold text-gray-800 text-base">${order.tableNumber}</span>
-                                    <span class="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full font-semibold">${order.status}</span>
-                                </div>
-                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
-                                    ${order.itemsDescription}
-                                </div>
-                                <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
-                                    <span>Garson: <strong>${order.waiterName}</strong></span>
-                                    <button onclick="updateOrderStatus(${order.id}, 'Hazır')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
-                                        Hazırlandı ✓
-                                    </button>
-                                </div>
-                            `;
-                            grid.appendChild(card);
-                        });
-                    } catch (e) {
-                        console.error("Mutfak siparişleri çekilemedi:", e);
-                    }
-                }
-
-                async function updateOrderStatus(orderId, newStatus) {
-                    try {
-                        let res = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: newStatus })
-                        });
-                        if (res.ok) refreshActiveView();
-                    } catch (e) {
-                        console.error("Durum güncellenemedi:", e);
-                    }
-                }
-
-                async function fetchDeliveryOrders() {
-                    try {
-                        let res = await fetch('/api/Restaurant/kitchen-orders');
-                        let orders = await res.json();
-                        const grid = document.getElementById('deliveryOrdersGrid');
-                        grid.innerHTML = '';
-
-                        const readyOrders = orders.filter(o => o.status === 'Hazır');
-
-                        if (!readyOrders || readyOrders.length === 0) {
-                            grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Teslim edilecek hazır sipariş bulunmuyor.</div>`;
-                            return;
-                        }
-
-                        readyOrders.forEach(order => {
-                            const card = document.createElement('div');
-                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500";
-                            card.innerHTML = `
-                                <div class="flex justify-between items-center border-b pb-3">
-                                    <span class="font-bold text-gray-800 text-base">${order.tableNumber}</span>
-                                    <span class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full font-semibold">Hazır 🚀</span>
-                                </div>
-                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
-                                    ${order.itemsDescription}
-                                </div>
-                                <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
-                                    <span>Garson: <strong>${order.waiterName}</strong></span>
-                                    <button onclick="updateOrderStatus(${order.id}, 'Teslim Edildi')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
-                                        Masaya Teslim Et ➔
-                                    </button>
-                                </div>
-                            `;
-                            grid.appendChild(card);
-                        });
-                    } catch (e) {
-                        console.error("Teslimat siparişleri çekilemedi:", e);
-                    }
-                }
-
-                async function openTableDetails(table) {
-                    selectedTableForPayment = table;
-                    document.getElementById('modalTableTitle').innerText = `${table.tableNumber} - Adisyon Detayı`;
-                    document.getElementById('modalTotalAmount').innerText = `${table.currentTotal ? table.currentTotal.toFixed(2) : '0.00'} ₺`;
-
-                    document.getElementById('modalActionBtn').onclick = () => {
-                        window.location.href = `order.html?tableId=${table.id}&tableNumber=${encodeURIComponent(table.tableNumber)}`;
-                    };
-
-                    const closeAccountBtn = document.getElementById('modalCloseAccountBtn');
-                    closeAccountBtn.onclick = () => {
-                        openPaymentModal(table);
-                    };
-
-                    const contentContainer = document.getElementById('modalOrderContent');
-                    contentContainer.innerHTML = `<div class="text-center py-8 text-gray-400">Yükleniyor...</div>`;
-                    document.getElementById('orderDetailModal').classList.remove('hidden');
-
-                    try {
-                        let response = await fetch(`/api/Restaurant/table-details/${table.id}`);
-                        let data = await response.json();
-
-                        const rawOrders = Array.isArray(data) ? data : (data.orders || []);
-                        const tableOrders = rawOrders.filter(o => {
-                            const status = (o.status || o.Status || '').trim();
-                            return status !== 'Kapatıldı' && status !== 'İptal Edildi';
+                            fetchTables();
+                            initSignalR();
                         });
 
-                        currentTableOrdersCache = tableOrders;
-
-                        if (tableOrders.length === 0) {
-                            contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500">Aktif sipariş bulunmuyor.</div>`;
-                            return;
+                        // Admin Paneline Yönlendirme Fonksiyonu
+                        function goToAdminPanel() {
+                            window.location.href = 'admin.html';
                         }
 
-                        contentContainer.innerHTML = '';
-                        tableOrders.forEach(order => {
-                            const orderCard = document.createElement('div');
-                            orderCard.className = "bg-white border rounded-2xl p-4 flex flex-col justify-between space-y-2 text-xs shadow-sm";
-                            orderCard.innerHTML = `
-                                <div class="flex justify-between items-center text-gray-500">
-                                    <span class="font-semibold bg-orange-50 text-orange-600 px-2.5 py-1 rounded-lg">${order.status || order.Status || 'Hazırlanıyor'}</span>
-                                    <span>${order.createdAt || order.CreatedAt ? new Date(order.createdAt || order.CreatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-                                </div>
-                                <div class="font-medium text-gray-700 bg-gray-50 p-2.5 rounded-xl border leading-relaxed">
-                                    ${order.itemsDescription || order.ItemsDescription || 'Ürün açıklaması bulunmuyor'}
-                                </div>
-                                <div class="flex justify-between items-center pt-1 text-gray-500">
-                                    <span>Garson: <strong class="text-gray-800">${order.waiterName || order.WaiterName || 'Personel'}</strong></span>
-                                    <div class="flex items-center space-x-2">
-                                        <span class="font-bold text-orange-600 whitespace-nowrap">${order.totalAmount || order.TotalAmount ? (order.totalAmount || order.TotalAmount).toFixed(2) + ' ₺' : ''}</span>
-                                        <button onclick="openCancelReasonModal(${order.id})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1 rounded-lg font-semibold transition">İptal Et</button>
+                        async function initSignalR() {
+                            const hubUrl = window.location.origin + "/orderHub";
+                            signalRConnection = new signalR.HubConnectionBuilder()
+                                .withUrl(hubUrl)
+                                .withAutomaticReconnect()
+                                .build();
+
+                            signalRConnection.on("ReceiveOrder", () => {
+                                refreshActiveView();
+                            });
+
+                            try {
+                                await signalRConnection.start();
+                                console.log("SignalR Bağlantısı Başarılı.");
+                            } catch (err) {
+                                console.error("SignalR Bağlantı Hatası:", err);
+                                setTimeout(initSignalR, 5000);
+                            }
+                        }
+
+                        function switchTab(tabName) {
+                            currentActiveTab = tabName;
+
+                            ['tables', 'kitchen', 'deliveries'].forEach(tab => {
+                                const btn = document.getElementById(`btn-${tab}`);
+                                const view = document.getElementById(`view-${tab}`);
+                                if (!btn || !view) return;
+
+                                if (tab === tabName) {
+                                    btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
+                                    view.classList.remove('hidden');
+                                } else {
+                                    btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition";
+                                    view.classList.add('hidden');
+                                }
+                            });
+
+                            const pageTitle = document.getElementById('pageTitle');
+                            const connectionStatus = document.getElementById('connectionStatus');
+
+                            if (tabName === 'tables') {
+                                pageTitle.innerText = "Masa Yönetimi";
+                                connectionStatus.classList.add('hidden');
+                                fetchTables();
+                            } else if (tabName === 'kitchen') {
+                                pageTitle.innerText = "Mutfak Sipariş Paneli";
+                                connectionStatus.classList.remove('hidden');
+                                fetchKitchenOrders();
+                            } else if (tabName === 'deliveries') {
+                                pageTitle.innerText = "Teslim Edilecek Siparişler";
+                                connectionStatus.classList.add('hidden');
+                                fetchDeliveryOrders();
+                            }
+                        }
+
+                        function refreshActiveView() {
+                            if (currentActiveTab === 'tables') fetchTables();
+                            else if (currentActiveTab === 'kitchen') fetchKitchenOrders();
+                            else if (currentActiveTab === 'deliveries') fetchDeliveryOrders();
+                        }
+
+                        async function fetchTables() {
+                            try {
+                                let response = await fetch('/api/Restaurant/tables');
+                                if (!response.ok) throw new Error("Masalar yüklenemedi.");
+                                let data = await response.json();
+                                console.log("Gelen Masa Verisi:", data);
+                                renderTables(data);
+                            } catch (error) {
+                                console.error("Masa çekme hatası:", error);
+                                const grid = document.getElementById('tableGrid');
+                                if (grid) {
+                                    grid.innerHTML = `<div class="col-span-full text-center text-rose-500 py-10">Masalar yüklenirken hata oluştu!</div>`;
+                                }
+                            }
+                        }
+
+                        function renderTables(tables) {
+                            const grid = document.getElementById('tableGrid');
+                            if (!grid) return;
+                            grid.innerHTML = '';
+
+                            if (!tables || tables.length === 0) {
+                                grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-10">Kayıtlı masa bulunamadı.</div>`;
+                                return;
+                            }
+
+                            tables.forEach(table => {
+                                // Büyük/küçük harf duyarlılığını ortadan kaldırıyoruz (C# vs JS property uyumu)
+                                const status = (table.status || table.Status || 'Boş').trim();
+                                const isOccupied = status === 'Dolu' || status === 'Occupied' || status === 'dolu';
+                                const statusBg = isOccupied ? 'bg-gradient-to-br from-rose-500 to-rose-700' : 'bg-gradient-to-br from-emerald-500 to-emerald-700';
+
+                                const tableId = table.id || table.Id;
+                                const tableNumber = table.tableNumber || table.TableNumber || 'Masa';
+                                const currentTotal = table.currentTotal !== undefined ? table.currentTotal : (table.CurrentTotal || 0);
+
+                                const card = document.createElement('div');
+                                card.className = `${statusBg} text-white p-5 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between h-36 hover:opacity-95 transition transform active:scale-95`;
+                                card.onclick = async () => {
+                                    if (isOccupied) await openTableDetails(table);
+                                    else window.location.href = `order.html?tableId=${tableId}&tableNumber=${encodeURIComponent(tableNumber)}`;
+                                };
+
+                                card.innerHTML = `
+                                    <div class="flex justify-between items-center">
+                                        <span class="font-bold text-xl">${tableNumber}</span>
+                                        <span class="text-xs bg-white/20 px-2.5 py-1 rounded-md font-medium">${status}</span>
                                     </div>
-                                </div>
-                            `;
-                            contentContainer.appendChild(orderCard);
-                        });
-                    } catch (error) {
-                        console.error("Detay yükleme hatası:", error);
-                        contentContainer.innerHTML = `<div class="text-center py-8 text-rose-500">Detaylar yüklenemedi.</div>`;
-                    }
-                }
-
-                function closeModal() {
-                    document.getElementById('orderDetailModal').classList.add('hidden');
-                    selectedTableForPayment = null;
-                }
-
-                async function openMoveTableModal() {
-                    if (!selectedTableForPayment) return;
-                    document.getElementById('transferModalTitle').innerText = `${selectedTableForPayment.tableNumber} - Masa Taşı`;
-                    document.getElementById('transferModalDesc').innerText = `Siparişlerin taşınacağı BOŞ bir hedef masa seçin:`;
-
-                    let res = await fetch('/api/Restaurant/tables');
-                    let tables = await res.json();
-
-                    const container = document.getElementById('targetTablesList');
-                    container.innerHTML = '';
-
-                    tables.filter(t => {
-                        if (t.id === selectedTableForPayment.id) return false;
-                        const status = (t.status || '').trim().toLowerCase();
-                        const isOccupied = status === 'dolu' || status === 'occupied' || (t.currentTotal && t.currentTotal > 0);
-                        return !isOccupied;
-                    }).forEach(t => {
-                        const btn = document.createElement('button');
-                        btn.className = "w-full text-left bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
-                        btn.innerHTML = `<span>${t.tableNumber}</span> <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">Boş</span>`;
-                        btn.onclick = () => executeMoveTable(selectedTableForPayment.id, t.id);
-                        container.appendChild(btn);
-                    });
-
-                    if (container.innerHTML === '') {
-                        container.innerHTML = `<div class="text-center text-gray-400 py-4">Taşınabilecek boş masa bulunmuyor.</div>`;
-                    }
-
-                    document.getElementById('transferModal').classList.remove('hidden');
-                }
-
-                async function openMergeTableModal() {
-                    if (!selectedTableForPayment) return;
-                    document.getElementById('transferModalTitle').innerText = `${selectedTableForPayment.tableNumber} - Masa Birleştir`;
-                    document.getElementById('transferModalDesc').innerText = `Hesabın aktarılacağı DOLU bir hedef masa seçin:`;
-
-                    let res = await fetch('/api/Restaurant/tables');
-                    let tables = await res.json();
-
-                    const container = document.getElementById('targetTablesList');
-                    container.innerHTML = '';
-
-                    tables.filter(t => t.id !== selectedTableForPayment.id && (t.status === 'Dolu' || t.status === 'Occupied')).forEach(t => {
-                        const btn = document.createElement('button');
-                        btn.className = "w-full text-left bg-gray-50 hover:bg-purple-50 hover:text-purple-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
-                        btn.innerHTML = `<span>${t.tableNumber} (<span class="whitespace-nowrap">${t.currentTotal.toFixed(2)} ₺</span>)</span> <span class="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded">Dolu</span>`;
-                        btn.onclick = () => executeMergeTable(selectedTableForPayment.id, t.id);
-                        container.appendChild(btn);
-                    });
-
-                    if (container.innerHTML === '') {
-                        container.innerHTML = `<div class="text-center text-gray-400 py-4">Birleştirilebilecek dolu başka masa bulunmuyor.</div>`;
-                    }
-
-                    document.getElementById('transferModal').classList.remove('hidden');
-                }
-
-                function closeTransferModal() {
-                    document.getElementById('transferModal').classList.add('hidden');
-                }
-
-                function openCancelReasonModal(orderId) {
-                    selectedOrderIdForCancel = orderId;
-                    document.getElementById('customCancelReason').value = '';
-                    document.getElementById('cancelReasonModal').classList.remove('hidden');
-                }
-
-                function closeCancelReasonModal() {
-                    document.getElementById('cancelReasonModal').classList.add('hidden');
-                    selectedOrderIdForCancel = null;
-                }
-
-                function selectCancelReason(reason) {
-                    chosenCancelReason = reason;
-                    document.getElementById('customCancelReason').value = reason;
-                }
-
-                async function confirmCancelOrder() {
-                    if (!selectedOrderIdForCancel) return;
-
-                    const customInput = document.getElementById('customCancelReason').value.trim();
-                    const finalReason = customInput.length > 0 ? customInput : chosenCancelReason;
-
-                    try {
-                        let res = await fetch(`/api/Restaurant/cancel-order/${selectedOrderIdForCancel}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ reason: finalReason })
-                        });
-
-                        if (res.ok) {
-                            closeCancelReasonModal();
-                            closeModal();
-                            fetchTables();
-                        } else {
-                            alert("Sipariş iptal edilirken hata oluştu.");
+                                    <div class="flex justify-between items-end mt-4">
+                                        <span class="text-xs opacity-80">Anlık Tutar</span>
+                                        <span class="text-lg font-bold whitespace-nowrap">${currentTotal.toFixed(2)} ₺</span>
+                                    </div>
+                                `;
+                                grid.appendChild(card);
+                            });
                         }
-                    } catch (e) {
-                        console.error("İptal hatası:", e);
-                    }
-                }
 
-                async function executeMoveTable(sourceId, targetId) {
-                    try {
-                        let res = await fetch('/api/Restaurant/move-table', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
-                        });
+                        async function fetchKitchenOrders() {
+                            try {
+                                let res = await fetch('/api/Restaurant/kitchen-orders');
+                                let orders = await res.json();
+                                const grid = document.getElementById('kitchenOrdersGrid');
+                                grid.innerHTML = '';
 
-                        if (res.ok) {
-                            closeTransferModal();
-                            closeModal();
-                            fetchTables();
-                        } else {
-                            let err = await res.json();
-                            alert(err.message || "Masa taşınamadı.");
+                                const kitchenOrders = orders.filter(o => (o.status || o.Status) === 'Hazırlanıyor');
+
+                                if (!kitchenOrders || kitchenOrders.length === 0) {
+                                    grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Mutfakta bekleyen aktif sipariş yok.</div>`;
+                                    return;
+                                }
+
+                                kitchenOrders.forEach(order => {
+                                    const orderId = order.id || order.Id;
+                                    const tableNo = order.tableNumber || order.TableNumber || 'Masa';
+                                    const orderStatus = order.status || order.Status || 'Hazırlanıyor';
+                                    const itemsDesc = order.itemsDescription || order.ItemsDescription || '';
+                                    const waiter = order.waiterName || order.WaiterName || 'Personel';
+
+                                    const card = document.createElement('div');
+                                    card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4";
+                                    card.innerHTML = `
+                                        <div class="flex justify-between items-center border-b pb-3">
+                                            <span class="font-bold text-gray-800 text-base">${tableNo}</span>
+                                            <span class="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full font-semibold">${orderStatus}</span>
+                                        </div>
+                                        <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
+                                            ${itemsDesc}
+                                        </div>
+                                        <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
+                                            <span>Garson: <strong>${waiter}</strong></span>
+                                            <button onclick="updateOrderStatus(${orderId}, 'Hazır')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
+                                                Hazırlandı ✓
+                                            </button>
+                                        </div>
+                                    `;
+                                    grid.appendChild(card);
+                                });
+                            } catch (e) {
+                                console.error("Mutfak siparişleri çekilemedi:", e);
+                            }
                         }
-                    } catch (e) {
-                        console.error("Masa taşıma hatası:", e);
-                    }
-                }
 
-                async function executeMergeTable(sourceId, targetId) {
-                    try {
-                        let res = await fetch('/api/Restaurant/merge-tables', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
-                        });
-
-                        if (res.ok) {
-                            closeTransferModal();
-                            closeModal();
-                            fetchTables();
-                        } else {
-                            let err = await res.json();
-                            alert(err.message || "Masalar birleştirilemedi.");
+                        async function updateOrderStatus(orderId, newStatus) {
+                            try {
+                                let res = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ status: newStatus })
+                                });
+                                if (res.ok) refreshActiveView();
+                            } catch (e) {
+                                console.error("Durum güncellenemedi:", e);
+                            }
                         }
-                    } catch (e) {
-                        console.error("Masa birleştirme hatası:", e);
-                    }
-                }
 
-                function openPaymentModal(table) {
-                    selectedTableForPayment = table;
-                    document.getElementById('paymentModalTotal').innerText = `${table.currentTotal ? table.currentTotal.toFixed(2) : '0.00'} ₺`;
-                    document.getElementById('paymentModal').classList.remove('hidden');
-                }
+                        async function fetchDeliveryOrders() {
+                            try {
+                                let res = await fetch('/api/Restaurant/kitchen-orders');
+                                let orders = await res.json();
+                                const grid = document.getElementById('deliveryOrdersGrid');
+                                grid.innerHTML = '';
 
-                function closePaymentModal() {
-                    document.getElementById('paymentModal').classList.add('hidden');
-                }
+                                const readyOrders = orders.filter(o => (o.status || o.Status) === 'Hazır');
 
-                function selectPaymentMethod(method, btnElement) {
-                    selectedPaymentMethod = method;
-                    document.querySelectorAll('.payment-btn').forEach(btn => {
-                        btn.className = "payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300";
-                    });
-                    btnElement.className = "payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition";
-                }
+                                if (!readyOrders || readyOrders.length === 0) {
+                                    grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Teslim edilecek hazır sipariş bulunmuyor.</div>`;
+                                    return;
+                                }
 
-                async function confirmCloseAccount() {
-                    if (!selectedTableForPayment) return;
+                                readyOrders.forEach(order => {
+                                    const orderId = order.id || order.Id;
+                                    const tableNo = order.tableNumber || order.TableNumber || 'Masa';
+                                    const itemsDesc = order.itemsDescription || order.ItemsDescription || '';
+                                    const waiter = order.waiterName || order.WaiterName || 'Personel';
 
-                    try {
-                        let res = await fetch(`/api/Restaurant/close-table/${selectedTableForPayment.id}`, {
-                            method: 'POST'
-                        });
-
-                        if (res.ok) {
-                            closePaymentModal();
-                            closeModal();
-                            fetchTables();
-                        } else {
-                            alert("Hesap kapatılırken hata oluştu.");
+                                    const card = document.createElement('div');
+                                    card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500";
+                                    card.innerHTML = `
+                                        <div class="flex justify-between items-center border-b pb-3">
+                                            <span class="font-bold text-gray-800 text-base">${tableNo}</span>
+                                            <span class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full font-semibold">Hazır 🚀</span>
+                                        </div>
+                                        <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
+                                            ${itemsDesc}
+                                        </div>
+                                        <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
+                                            <span>Garson: <strong>${waiter}</strong></span>
+                                            <button onclick="updateOrderStatus(${orderId}, 'Teslim Edildi')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
+                                                Masaya Teslim Et ➔
+                                            </button>
+                                        </div>
+                                    `;
+                                    grid.appendChild(card);
+                                });
+                            } catch (e) {
+                                console.error("Teslimat siparişleri çekilemedi:", e);
+                            }
                         }
-                    } catch (e) {
-                        console.error("Hesap kapatma hatası:", e);
-                    }
-                }
 
-                function printReceipt() {
-                    if (!selectedTableForPayment) return;
+                        async function openTableDetails(table) {
+                            selectedTableForPayment = table;
+                            const tableNum = table.tableNumber || table.TableNumber || 'Masa';
+                            const tableId = table.id || table.Id;
+                            const tableTotal = table.currentTotal !== undefined ? table.currentTotal : (table.CurrentTotal || 0);
 
-                    document.getElementById('receiptTableNo').innerText = `Masa: ${selectedTableForPayment.tableNumber}`;
-                    document.getElementById('receiptDate').innerText = new Date().toLocaleString('tr-TR');
-                    document.getElementById('receiptWaiter').innerText = localStorage.getItem('garsonName') || 'Personel';
-                    document.getElementById('receiptPaymentType').innerText = `Ödeme: ${selectedPaymentMethod}`;
-                    document.getElementById('receiptTotalAmount').innerText = `${selectedTableForPayment.currentTotal.toFixed(2)} ₺`;
+                            document.getElementById('modalTableTitle').innerText = `${tableNum} - Adisyon Detayı`;
+                            document.getElementById('modalTotalAmount').innerText = `${tableTotal.toFixed(2)} ₺`;
 
-                    const itemsContainer = document.getElementById('receiptItemsList');
-                    itemsContainer.innerHTML = '';
+                            document.getElementById('modalActionBtn').onclick = () => {
+                                window.location.href = `order.html?tableId=${tableId}&tableNumber=${encodeURIComponent(tableNum)}`;
+                            };
 
-                    if (currentTableOrdersCache.length === 0) {
-                        itemsContainer.innerHTML = `<div>Aktif ürün bulunmuyor.</div>`;
-                    } else {
-                        currentTableOrdersCache.forEach(order => {
-                            const row = document.createElement('div');
-                            row.className = "print-flex flex justify-between text-xs";
-                            row.innerHTML = `<span>${order.itemsDescription || order.ItemsDescription}</span> <span class="whitespace-nowrap">${(order.totalAmount || order.TotalAmount).toFixed(2)} ₺</span>`;
-                            itemsContainer.appendChild(row);
-                        });
-                    }
+                            const closeAccountBtn = document.getElementById('modalCloseAccountBtn');
+                            closeAccountBtn.onclick = () => {
+                                openPaymentModal(table);
+                            };
 
-                    window.print();
-                }
+                            const contentContainer = document.getElementById('modalOrderContent');
+                            contentContainer.innerHTML = `<div class="text-center py-8 text-gray-400">Yükleniyor...</div>`;
+                            document.getElementById('orderDetailModal').classList.remove('hidden');
 
-                function logout() {
-                    localStorage.clear();
-                    window.location.href = 'login.html';
-                }
+                            try {
+                                let response = await fetch(`/api/Restaurant/table-details/${tableId}`);
+                                let data = await response.json();
+
+                                const rawOrders = Array.isArray(data) ? data : (data.orders || data.Orders || []);
+                                const tableOrders = rawOrders.filter(o => {
+                                    const status = (o.status || o.Status || '').trim();
+                                    return status !== 'Kapatıldı' && status !== 'İptal Edildi';
+                                });
+
+                                currentTableOrdersCache = tableOrders;
+
+                                if (tableOrders.length === 0) {
+                                    contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500">Aktif sipariş bulunmuyor.</div>`;
+                                    return;
+                                }
+
+                                contentContainer.innerHTML = '';
+                                tableOrders.forEach(order => {
+                                    const orderId = order.id || order.Id;
+                                    const orderStatus = order.status || order.Status || 'Hazırlanıyor';
+                                    const createdAt = order.createdAt || order.CreatedAt;
+                                    const timeStr = createdAt ? new Date(createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                                    const itemsDesc = order.itemsDescription || order.ItemsDescription || 'Ürün açıklaması bulunmuyor';
+                                    const waiter = order.waiterName || order.WaiterName || 'Personel';
+                                    const totalAmt = order.totalAmount || order.TotalAmount || 0;
+
+                                    const orderCard = document.createElement('div');
+                                    orderCard.className = "bg-white border rounded-2xl p-4 flex flex-col justify-between space-y-2 text-xs shadow-sm";
+                                    orderCard.innerHTML = `
+                                        <div class="flex justify-between items-center text-gray-500">
+                                            <span class="font-semibold bg-orange-50 text-orange-600 px-2.5 py-1 rounded-lg">${orderStatus}</span>
+                                            <span>${timeStr}</span>
+                                        </div>
+                                        <div class="font-medium text-gray-700 bg-gray-50 p-2.5 rounded-xl border leading-relaxed">
+                                            ${itemsDesc}
+                                        </div>
+                                        <div class="flex justify-between items-center pt-1 text-gray-500">
+                                            <span>Garson: <strong class="text-gray-800">${waiter}</strong></span>
+                                            <div class="flex items-center space-x-2">
+                                                <span class="font-bold text-orange-600 whitespace-nowrap">${totalAmt.toFixed(2)} ₺</span>
+                                                <button onclick="openCancelReasonModal(${orderId})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1 rounded-lg font-semibold transition">İptal Et</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                    contentContainer.appendChild(orderCard);
+                                });
+                            } catch (error) {
+                                console.error("Detay yükleme hatası:", error);
+                                contentContainer.innerHTML = `<div class="text-center py-8 text-rose-500">Detaylar yüklenemedi.</div>`;
+                            }
+                        }
+
+                        function closeModal() {
+                            document.getElementById('orderDetailModal').classList.add('hidden');
+                            selectedTableForPayment = null;
+                        }
+
+                        async function openMoveTableModal() {
+                            if (!selectedTableForPayment) return;
+                            const tableNum = selectedTableForPayment.tableNumber || selectedTableForPayment.TableNumber || 'Masa';
+                            const tableId = selectedTableForPayment.id || selectedTableForPayment.Id;
+
+                            document.getElementById('transferModalTitle').innerText = `${tableNum} - Masa Taşı`;
+                            document.getElementById('transferModalDesc').innerText = `Siparişlerin taşınacağı BOŞ bir hedef masa seçin:`;
+
+                            let res = await fetch('/api/Restaurant/tables');
+                            let tables = await res.json();
+
+                            const container = document.getElementById('targetTablesList');
+                            container.innerHTML = '';
+
+                            tables.filter(t => {
+                                const tId = t.id || t.Id;
+                                if (tId === tableId) return false;
+                                const status = (t.status || t.Status || '').trim().toLowerCase();
+                                const tTotal = t.currentTotal !== undefined ? t.currentTotal : (t.CurrentTotal || 0);
+                                const isOccupied = status === 'dolu' || status === 'occupied' || tTotal > 0;
+                                return !isOccupied;
+                            }).forEach(t => {
+                                const tId = t.id || t.Id;
+                                const tNum = t.tableNumber || t.TableNumber || 'Masa';
+                                const btn = document.createElement('button');
+                                btn.className = "w-full text-left bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
+                                btn.innerHTML = `<span>${tNum}</span> <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">Boş</span>`;
+                                btn.onclick = () => executeMoveTable(tableId, tId);
+                                container.appendChild(btn);
+                            });
+
+                            if (container.innerHTML === '') {
+                                container.innerHTML = `<div class="text-center text-gray-400 py-4">Taşınabilecek boş masa bulunmuyor.</div>`;
+                            }
+
+                            document.getElementById('transferModal').classList.remove('hidden');
+                        }
+
+                        async function openMergeTableModal() {
+                            if (!selectedTableForPayment) return;
+                            const tableNum = selectedTableForPayment.tableNumber || selectedTableForPayment.TableNumber || 'Masa';
+                            const tableId = selectedTableForPayment.id || selectedTableForPayment.Id;
+
+                            document.getElementById('transferModalTitle').innerText = `${tableNum} - Masa Birleştir`;
+                            document.getElementById('transferModalDesc').innerText = `Hesabın aktarılacağı DOLU bir hedef masa seçin:`;
+
+                            let res = await fetch('/api/Restaurant/tables');
+                            let tables = await res.json();
+
+                            const container = document.getElementById('targetTablesList');
+                            container.innerHTML = '';
+
+                            tables.filter(t => {
+                                const tId = t.id || t.Id;
+                                if (tId === tableId) return false;
+                                const status = (t.status || t.Status || '').trim().toLowerCase();
+                                return status === 'dolu' || status === 'occupied';
+                            }).forEach(t => {
+                                const tId = t.id || t.Id;
+                                const tNum = t.tableNumber || t.TableNumber || 'Masa';
+                                const tTotal = t.currentTotal !== undefined ? t.currentTotal : (t.CurrentTotal || 0);
+
+                                const btn = document.createElement('button');
+                                btn.className = "w-full text-left bg-gray-50 hover:bg-purple-50 hover:text-purple-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
+                                btn.innerHTML = `<span>${tNum} (<span class="whitespace-nowrap">${tTotal.toFixed(2)} ₺</span>)</span> <span class="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded">Dolu</span>`;
+                                btn.onclick = () => executeMergeTable(tableId, tId);
+                                container.appendChild(btn);
+                            });
+
+                            if (container.innerHTML === '') {
+                                container.innerHTML = `<div class="text-center text-gray-400 py-4">Birleştirilebilecek dolu başka masa bulunmuyor.</div>`;
+                            }
+
+                            document.getElementById('transferModal').classList.remove('hidden');
+                        }
+
+                        function closeTransferModal() {
+                            document.getElementById('transferModal').classList.add('hidden');
+                        }
+
+                        function openCancelReasonModal(orderId) {
+                            selectedOrderIdForCancel = orderId;
+                            document.getElementById('customCancelReason').value = '';
+                            document.getElementById('cancelReasonModal').classList.remove('hidden');
+                        }
+
+                        function closeCancelReasonModal() {
+                            document.getElementById('cancelReasonModal').classList.add('hidden');
+                            selectedOrderIdForCancel = null;
+                        }
+
+                        function selectCancelReason(reason) {
+                            chosenCancelReason = reason;
+                            document.getElementById('customCancelReason').value = reason;
+                        }
+
+                        async function confirmCancelOrder() {
+                            if (!selectedOrderIdForCancel) return;
+
+                            const customInput = document.getElementById('customCancelReason').value.trim();
+                            const finalReason = customInput.length > 0 ? customInput : chosenCancelReason;
+
+                            try {
+                                let res = await fetch(`/api/Restaurant/cancel-order/${selectedOrderIdForCancel}`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ reason: finalReason })
+                                });
+
+                                if (res.ok) {
+                                    closeCancelReasonModal();
+                                    closeModal();
+                                    fetchTables();
+                                } else {
+                                    alert("Sipariş iptal edilirken hata oluştu.");
+                                }
+                            } catch (e) {
+                                console.error("İptal hatası:", e);
+                            }
+                        }
+
+                        async function executeMoveTable(sourceId, targetId) {
+                            try {
+                                let res = await fetch('/api/Restaurant/move-table', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
+                                });
+
+                                if (res.ok) {
+                                    closeTransferModal();
+                                    closeModal();
+                                    fetchTables();
+                                } else {
+                                    let err = await res.json();
+                                    alert(err.message || "Masa taşınamadı.");
+                                }
+                            } catch (e) {
+                                console.error("Masa taşıma hatası:", e);
+                            }
+                        }
+
+                        async function executeMergeTable(sourceId, targetId) {
+                            try {
+                                let res = await fetch('/api/Restaurant/merge-tables', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ sourceTableId: sourceId, targetTableId: targetId })
+                                });
+
+                                if (res.ok) {
+                                    closeTransferModal();
+                                    closeModal();
+                                    fetchTables();
+                                } else {
+                                    let err = await res.json();
+                                    alert(err.message || "Masalar birleştirilemedi.");
+                                }
+                            } catch (e) {
+                                console.error("Masa birleştirme hatası:", e);
+                            }
+                        }
+
+                        function openPaymentModal(table) {
+                            selectedTableForPayment = table;
+                            const tableTotal = table.currentTotal !== undefined ? table.currentTotal : (table.CurrentTotal || 0);
+                            document.getElementById('paymentModalTotal').innerText = `${tableTotal.toFixed(2)} ₺`;
+                            document.getElementById('paymentModal').classList.remove('hidden');
+                        }
+
+                        function closePaymentModal() {
+                            document.getElementById('paymentModal').classList.add('hidden');
+                        }
+
+                        function selectPaymentMethod(method, btnElement) {
+                            selectedPaymentMethod = method;
+                            document.querySelectorAll('.payment-btn').forEach(btn => {
+                                btn.className = "payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300";
+                            });
+                            btnElement.className = "payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition";
+                        }
+
+                        async function confirmCloseAccount() {
+                            if (!selectedTableForPayment) return;
+                            const tableId = selectedTableForPayment.id || selectedTableForPayment.Id;
+
+                            try {
+                                let res = await fetch(`/api/Restaurant/close-table/${tableId}`, {
+                                    method: 'POST'
+                                });
+
+                                if (res.ok) {
+                                    closePaymentModal();
+                                    closeModal();
+                                    fetchTables();
+                                } else {
+                                    alert("Hesap kapatılırken hata oluştu.");
+                                }
+                            } catch (e) {
+                                console.error("Hesap kapatma hatası:", e);
+                            }
+                        }
+
+                        function printReceipt() {
+                            if (!selectedTableForPayment) return;
+
+                            const tableNum = selectedTableForPayment.tableNumber || selectedTableForPayment.TableNumber || 'Masa';
+                            const tableTotal = selectedTableForPayment.currentTotal !== undefined ? selectedTableForPayment.currentTotal : (selectedTableForPayment.CurrentTotal || 0);
+
+                            document.getElementById('receiptTableNo').innerText = `Masa: ${tableNum}`;
+                            document.getElementById('receiptDate').innerText = new Date().toLocaleString('tr-TR');
+                            document.getElementById('receiptWaiter').innerText = localStorage.getItem('garsonName') || 'Personel';
+                            document.getElementById('receiptPaymentType').innerText = `Ödeme: ${selectedPaymentMethod}`;
+                            document.getElementById('receiptTotalAmount').innerText = `${tableTotal.toFixed(2)} ₺`;
+
+                            const itemsContainer = document.getElementById('receiptItemsList');
+                            itemsContainer.innerHTML = '';
+
+                            if (currentTableOrdersCache.length === 0) {
+                                itemsContainer.innerHTML = `<div>Aktif ürün bulunmuyor.</div>`;
+                            } else {
+                                currentTableOrdersCache.forEach(order => {
+                                    const desc = order.itemsDescription || order.ItemsDescription || '';
+                                    const amt = order.totalAmount || order.TotalAmount || 0;
+                                    const row = document.createElement('div');
+                                    row.className = "print-flex flex justify-between text-xs";
+                                    row.innerHTML = `<span>${desc}</span> <span class="whitespace-nowrap">${amt.toFixed(2)} ₺</span>`;
+                                    itemsContainer.appendChild(row);
+                                });
+                            }
+
+                            window.print();
+                        }
+
+                        function logout() {
+                            localStorage.clear();
+                            window.location.href = 'login.html';
+                        }
     </script>
 </body>
 </html>

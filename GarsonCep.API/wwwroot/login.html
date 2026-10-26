@@ -35,41 +35,65 @@
                 <input type="password" id="password" required placeholder="Şifrenizi giriniz" class="w-full bg-gray-100 px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
             </div>
 
-            <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-xl shadow-lg transition transform active:scale-95 text-sm mt-2">
+            <button type="submit" id="loginBtn" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-xl shadow-lg transition transform active:scale-95 text-sm mt-2">
                 Sisteme Giriş Yap
             </button>
         </form>
     </div>
 
-    <!-- JavaScript İşlemleri -->
+    <!-- JavaScript İşlemleri (API Bağlantılı) -->
     <script>
-                // Tanımlı Personel Listesi
-                const validUsers = [
-                    { username: "akif", password: "1234", fullName: "Akif" },
-                    { username: "vahab", password: "1234", fullName: "Vahab" },
-                    { username: "alican", password: "1234", fullName: "Alican" },
-                ];
-
-                function handleLogin(event) {
+                async function handleLogin(event) {
                     event.preventDefault();
-                    const inputUser = document.getElementById('username').value.trim().toLowerCase();
-                    const inputPass = document.getElementById('password').value.trim();
+
+                    const usernameInput = document.getElementById('username').value.trim();
+                    const passwordInput = document.getElementById('password').value.trim();
                     const errorDiv = document.getElementById('errorMessage');
+                    const loginBtn = document.getElementById('loginBtn');
 
-                    // Kullanıcıyı listede ara
-                    const matchedUser = validUsers.find(u => u.username === inputUser && u.password === inputPass);
+                    // Hata mesajını gizle ve butonu pasifize et
+                    errorDiv.classList.add('hidden');
+                    loginBtn.disabled = true;
+                    loginBtn.textContent = "Giriş yapılıyor...";
 
-                    if (matchedUser) {
-                        errorDiv.classList.add('hidden');
+                    try {
+                        // Backend API'ye istek atıyoruz
+                        const response = await fetch('/api/Auth/login', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                username: usernameInput,
+                                password: passwordInput
+                            })
+                        });
 
-                        // Giriş yapan personelin tam adını hafızaya kaydediyoruz
-                        localStorage.setItem('garsonName', matchedUser.fullName);
+                        const data = await response.json();
 
-                        // Ana ekrana yönlendir
-                        window.location.replace('index.html');
-                    } else {
-                        // Hatalı giriş durumunda hata mesajını göster
+                        if (response.ok) {
+                            // Kullanıcı bilgilerini ve rolünü tarayıcı hafızasına kaydediyoruz
+                            localStorage.setItem('garsonName', data.fullName || data.username);
+                            localStorage.setItem('userRole', data.role);
+
+                            // Rolüne göre yönlendirme (Admin ise admin paneline, garson ise index'e)
+                            if (data.role === 'Admin') {
+                                window.location.replace('admin.html');
+                            } else {
+                                window.location.replace('index.html');
+                            }
+                        } else {
+                            // API'den gelen hata mesajını göster
+                            errorDiv.textContent = data.message || "Hatalı kullanıcı adı veya şifre!";
+                            errorDiv.classList.remove('hidden');
+                        }
+                    } catch (error) {
+                        console.error('Bağlantı hatası:', error);
+                        errorDiv.textContent = "Sunucuya bağlanılamadı. Projenin çalıştığından emin olun.";
                         errorDiv.classList.remove('hidden');
+                    } finally {
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = "Sisteme Giriş Yap";
                     }
                 }
     </script>
