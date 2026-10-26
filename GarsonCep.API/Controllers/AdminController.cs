@@ -186,5 +186,55 @@ namespace GarsonCep.API.Controllers
 
             return Ok(new { message = "Ürün menüden kaldırıldı." });
         }
+
+        // 9. YENİ MASA EKLEME (Admin Paneli İçin)
+        [HttpPost("tables")]
+        public async Task<IActionResult> AddTable([FromBody] TableDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.TableNumber))
+                return BadRequest(new { message = "Masa numarası/adı boş olamaz." });
+
+            var exists = await _context.Tables.AnyAsync(t => t.TableNumber == dto.TableNumber);
+            if (exists)
+                return BadRequest(new { message = "Bu masa numarası zaten kayıtlı." });
+
+            var table = new Table
+            {
+                TableNumber = dto.TableNumber,
+                Status = "Boş"
+            };
+
+            _context.Tables.Add(table);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Masa başarıyla eklendi.", table });
+        }
+
+        // 10. MASAYI SİLME (Admin Paneli İçin)
+        [HttpDelete("tables/{id}")]
+        public async Task<IActionResult> DeleteTable(int id)
+        {
+            var table = await _context.Tables.FindAsync(id);
+            if (table == null)
+                return NotFound(new { message = "Masa bulunamadı." });
+
+            // Masaya ait aktif sipariş var mı doğrudan Orders tablosundan kontrol ediyoruz
+            var hasActiveOrders = await _context.Orders
+                .AnyAsync(o => o.TableId == id && o.Status != "Kapatıldı" && o.Status != "İptal Edildi");
+
+            if (hasActiveOrders)
+                return BadRequest(new { message = "Üzerinde aktif sipariş/hesap bulunan masa silinemez!" });
+
+            _context.Tables.Remove(table);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Masa başarıyla silindi." });
+        }
+    }
+
+    // Yardimci DTO Sınıfları (Eğer projede başka bir yerde tanımlı değilse burada kalabilir)
+    public class TableDto
+    {
+        public string TableNumber { get; set; } = string.Empty;
     }
 }

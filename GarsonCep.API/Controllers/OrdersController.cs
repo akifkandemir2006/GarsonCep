@@ -20,7 +20,6 @@ namespace GarsonCep.API.Controllers
             _hubContext = hubContext;
         }
 
-        // Dto Yapıları
         public class CreateOrderDto
         {
             public int TableId { get; set; }
@@ -40,13 +39,18 @@ namespace GarsonCep.API.Controllers
         public async Task<IActionResult> CreateOrder([FromBody] CreateOrderDto model)
         {
             var table = await _context.Tables.FindAsync(model.TableId);
-            if (table == null) return NotFound("Masa bulunamadı.");
+            if (table == null) return NotFound(new { message = "Masa bulunamadı." });
+
+            var waiter = await _context.Users.FindAsync(model.WaiterId);
+            string waiterName = waiter?.FullName ?? "Personel";
 
             var order = new Order
             {
                 TableId = model.TableId,
                 WaiterId = model.WaiterId,
-                Status = "Pending"
+                WaiterName = waiterName,
+                TableNumber = table.TableNumber,
+                Status = "Hazırlanıyor" // Türkçe standart durum
             };
 
             foreach (var item in model.Items)
@@ -64,28 +68,35 @@ namespace GarsonCep.API.Controllers
                 }
             }
 
+            // Toplam tutarı hesapla ve ata
+            order.TotalAmount = order.OrderItems.Sum(i => i.UnitPrice * i.Quantity);
+
+            // Ürün açıklamalarını metin olarak birleştir (Mutfak / Teslimat kartları için)
+            order.ItemsDescription = string.Join(", ", order.OrderItems.Select(i => $"{i.Quantity}x {i.Product?.Name ?? "Ürün"}"));
+
             _context.Orders.Add(order);
             table.Status = "Dolu";
             await _context.SaveChangesAsync();
 
-            await _hubContext.Clients.Group("Barista").SendAsync("NewOrderReceived", order.Id);
+            // SignalR ile canlı bildirim gönder
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
 
-            return Ok(new { message = "Sipariş mutfağa/bara iletildi.", orderId = order.Id });
+            return Ok(new { message = "Sipariş mutfağa iletildi.", orderId = order.Id });
         }
 
-        // 2. Barista Siparişi Hazırladı
+        // 2. Mutfak/Barista Siparişi Hazırlandı İşaretler
         [HttpPut("mark-as-ready/{orderId}")]
         public async Task<IActionResult> MarkAsReady(int orderId)
         {
             var order = await _context.Orders.FindAsync(orderId);
-            if (order == null) return NotFound("Sipariş bulunamadı.");
+            if (order == null) return NotFound(new { message = "Sipariş bulunamadı." });
 
-            order.Status = "Ready";
+            order.Status = "Hazır";
             await _context.SaveChangesAsync();
 
-            await _hubContext.Clients.Group("Waiters").SendAsync("OrderReadyForDelivery", order.Id);
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
 
-            return Ok(new { message = "Sipariş hazır olarak işaretlendi, garsona bildirim gitti." });
+            return Ok(new { message = "Sipariş hazır olarak işaretlendi." });
         }
 
         // 3. Garson Siparişi Masaya Teslim Etti
@@ -96,9 +107,9 @@ namespace GarsonCep.API.Controllers
                 .Include(o => o.OrderItems)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
 
-            if (order == null) return NotFound("Sipariş bulunamadı.");
+            if (order == null) return NotFound(new { message = "Sipariş bulunamadı." });
 
-            order.Status = "Delivered";
+            order.Status = "Teslim Edildi";
 
             var table = await _context.Tables.FindAsync(order.TableId);
             if (table != null)
@@ -108,60 +119,12 @@ namespace GarsonCep.API.Controllers
             }
 
             await _context.SaveChangesAsync();
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
 
-            return Ok(new { message = "Sipariş masaya teslim edildi ve masanın adisyonuna eklendi." });
+            return Ok(new { message = "Sipariş masaya teslim edildi." });
         }
 
-        // 4. Sipariş Kalemi (Ürün) Silme / İptal Etme (Gerekçe Parametresi ile)
-        [HttpDelete("items/delete/{orderItemId}")]
-        public async Task<IActionResult> DeleteOrderItem(int orderItemId, [FromQuery] string cancelReason = "Belirtilmedi")
-        {
-            var orderItem = await _context.OrderItems
-                .Include(oi => oi.Order)
-                .FirstOrDefaultAsync(oi => oi.Id == orderItemId);
-
-            if (orderItem == null)
-            {
-                return NotFound(new { message = "Silinmek istenen ürün bulunamadı." });
-            }
-
-            var order = orderItem.Order;
-
-            if (order.Status == "Delivered")
-            {
-                var table = await _context.Tables.FindAsync(order.TableId);
-                if (table != null)
-                {
-                    table.CurrentTotal -= (orderItem.UnitPrice * orderItem.Quantity);
-                    if (table.CurrentTotal < 0) table.CurrentTotal = 0;
-                }
-            }
-
-            _context.OrderItems.Remove(orderItem);
-            await _context.SaveChangesAsync();
-
-            var remainingItemsCount = await _context.OrderItems.CountAsync(oi => oi.OrderId == order.Id);
-            if (remainingItemsCount == 0)
-            {
-                var table = await _context.Tables.FindAsync(order.TableId);
-                _context.Orders.Remove(order);
-
-                var activeOrdersOnTable = await _context.Orders.CountAsync(o => o.TableId == order.TableId && o.Id != order.Id);
-                if (activeOrdersOnTable == 0 && table != null)
-                {
-                    table.Status = "Boş";
-                    table.CurrentTotal = 0;
-                }
-
-                await _context.SaveChangesAsync();
-            }
-
-            await _hubContext.Clients.All.SendAsync("OrderUpdated");
-
-            return Ok(new { message = $"Ürün siparişten başarıyla silindi. Nedeni: {cancelReason}" });
-        }
-
-        // 5. Bir Masaya Ait Tüm Geçmiş/Aktif Siparişleri Listeleme (Adisyon Detayı İçin)
+        // 4. Bir Masaya Ait Tüm Siparişleri Listeleme (Adisyon Detayı İçin)
         [HttpGet("table-orders/{tableId}")]
         public async Task<IActionResult> GetTableOrders(int tableId)
         {
@@ -175,9 +138,9 @@ namespace GarsonCep.API.Controllers
             return Ok(orders);
         }
 
-        // 6. Komple Siparişi Silme / İptal Etme (Gerekçe Parametresi ile)
+        // 5. Komple Siparişi İptal Etme / Silme
         [HttpDelete("delete-order/{orderId}")]
-        public async Task<IActionResult> DeleteCompleteOrder(int orderId, [FromQuery] string cancelReason = "Belirtilmedi")
+        public async Task<IActionResult> DeleteCompleteOrder(int orderId, [FromQuery] string cancelReason = "Müşteri vazgeçti")
         {
             var order = await _context.Orders
                 .Include(o => o.OrderItems)
@@ -188,21 +151,23 @@ namespace GarsonCep.API.Controllers
                 return NotFound(new { message = "Sipariş bulunamadı." });
             }
 
+            order.Status = "İptal Edildi";
+            order.CancelReason = cancelReason;
+
             var table = await _context.Tables.FindAsync(order.TableId);
 
-            if (order.Status == "Delivered" && table != null)
+            // Eğer daha önceden masaya yansıtılmış tutar varsa düşelim
+            if (order.Status == "Teslim Edildi" && table != null)
             {
                 decimal orderTotal = order.OrderItems.Sum(i => i.UnitPrice * i.Quantity);
                 table.CurrentTotal -= orderTotal;
                 if (table.CurrentTotal < 0) table.CurrentTotal = 0;
             }
 
-            _context.OrderItems.RemoveRange(order.OrderItems);
-            _context.Orders.Remove(order);
-
+            // Masadaki aktif başka sipariş kalmadıysa masayı boşalt
             if (table != null)
             {
-                var remainingOrders = await _context.Orders.AnyAsync(o => o.TableId == table.Id && o.Id != orderId);
+                var remainingOrders = await _context.Orders.AnyAsync(o => o.TableId == table.Id && o.Id != orderId && o.Status != "Kapatıldı" && o.Status != "İptal Edildi");
                 if (!remainingOrders)
                 {
                     table.Status = "Boş";
@@ -211,9 +176,9 @@ namespace GarsonCep.API.Controllers
             }
 
             await _context.SaveChangesAsync();
-            await _hubContext.Clients.All.SendAsync("OrderUpdated");
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
 
-            return Ok(new { message = $"Sipariş tamamen iptal edildi / silindi. Nedeni: {cancelReason}" });
+            return Ok(new { message = $"Sipariş iptal edildi. Nedeni: {cancelReason}" });
         }
     }
 }

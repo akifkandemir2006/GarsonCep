@@ -194,7 +194,7 @@
                             </tr>
                         </thead>
                         <tbody id="cancelledOrdersTableBody" class="text-sm divide-y text-gray-700">
-                            <tr><td colspan="6" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                            <tr><td colspan="6" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -384,7 +384,7 @@
                         let res = await fetch('/api/Admin/tables', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ tableNumber: tableNumber, status: 'Boş' })
+                            body: JSON.stringify({ tableNumber: tableNumber })
                         });
 
                         if (res.ok) {
@@ -404,7 +404,8 @@
                         if (res.ok) {
                             loadAdminTables();
                         } else {
-                            alert("Masa silinemez (üzerinde aktif hesap/sipariş olabilir).");
+                            let err = await res.json();
+                            alert(err.message || "Masa silinemez (üzerinde aktif hesap/sipariş olabilir).");
                         }
                     } catch (e) { console.error(e); }
                 }

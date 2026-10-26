@@ -195,7 +195,7 @@ using (var scope = app.Services.CreateScope())
             new Product { Name = "Meyve Tabağı", Category = "Tatlılar", Price = 350.00m },
             new Product { Name = "Kup çeşitleri", Category = "Tatlılar", Price = 200.00m },
             new Product { Name = "Magnolia", Category = "Tatlılar", Price = 390.00m },
-            new Product { Name = "Pino'nun günlük spesiyali", Category = "Tatlılar", Price = 420.00m },
+            new Product { Name = "Pino's günlük spesiyali", Category = "Tatlılar", Price = 420.00m },
 
             // EKSTRALAR[cite: 1, 2]
             new Product { Name = "Extra Şurup", Category = "Ekstralar", Price = 70.00m },
