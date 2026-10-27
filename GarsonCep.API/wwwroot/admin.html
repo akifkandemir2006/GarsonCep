@@ -143,11 +143,12 @@
                                 <th class="py-3.5 px-6">Kullanıcı Adı</th>
                                 <th class="py-3.5 px-6">Ad Soyad</th>
                                 <th class="py-3.5 px-6">Rolü</th>
+                                <th class="py-3.5 px-6">Kayıt Tarihi</th>
                                 <th class="py-3.5 px-6 text-right">İşlemler</th>
                             </tr>
                         </thead>
                         <tbody id="usersTableBody" class="text-sm divide-y text-gray-700">
-                            <tr><td colspan="5" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                            <tr><td colspan="6" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -215,6 +216,24 @@
             <div class="flex space-x-2 pt-2">
                 <button onclick="closeAddTableModal()" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
                 <button onclick="saveTable()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MASA DÜZENLEME MODALI -->
+    <div id="editTableModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4">
+            <h3 class="text-lg font-bold text-gray-800 border-b pb-3">Masayı Düzenle</h3>
+            <div class="space-y-3">
+                <input type="hidden" id="editTableId">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Yeni Masa Numarası / Adı</label>
+                    <input type="text" id="editTableNumber" placeholder="Örn: Masa 5" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeEditTableModal()" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="updateTable()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Güncelle</button>
             </div>
         </div>
     </div>
@@ -367,13 +386,18 @@
                                 <td class="py-3.5 px-6 font-mono text-xs text-gray-500">#${tId}</td>
                                 <td class="py-3.5 px-6 font-semibold text-gray-800">${tNum}</td>
                                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${isOccupied ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${tStatus}</span></td>
-                                <td class="py-3.5 px-6 text-right">
+                                <td class="py-3.5 px-6 text-right space-x-2">
+                                    <button onclick="openEditTableModal(${tId}, '${tNum}')" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Düzenle</button>
                                     <button onclick="deleteTable(${tId})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
                                 </td>
                             `;
                             body.appendChild(row);
                         });
-                    } catch (e) { console.error(e); }
+                    } catch (e) {
+                        console.error("Masa yükleme hatası:", e);
+                        const body = document.getElementById('adminTablesTableBody');
+                        body.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-rose-500">Masalar yüklenirken hata oluştu.</td></tr>`;
+                    }
                 }
 
                 async function saveTable() {
@@ -397,6 +421,43 @@
                     } catch (e) { console.error(e); }
                 }
 
+                function openEditTableModal(id, currentNumber) {
+                    document.getElementById('editTableId').value = id;
+                    document.getElementById('editTableNumber').value = currentNumber;
+                    document.getElementById('editTableModal').classList.remove('hidden');
+                }
+
+                function closeEditTableModal() {
+                    document.getElementById('editTableModal').classList.add('hidden');
+                }
+
+                async function updateTable() {
+                    const id = document.getElementById('editTableId').value;
+                    const newNumber = document.getElementById('editTableNumber').value.trim();
+
+                    if (!newNumber) {
+                        alert("Lütfen geçerli bir masa adı/numarası giriniz.");
+                        return;
+                    }
+
+                    try {
+                        // Backend [FromBody] ile TableDto beklediği için veriyi JSON gövdesinde gönderiyoruz
+                        let res = await fetch(`/api/Admin/tables/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ tableNumber: newNumber })
+                        });
+
+                        if (res.ok) {
+                            closeEditTableModal();
+                            loadAdminTables();
+                        } else {
+                            let err = await res.json();
+                            alert(err.message || "Masa güncellenemedi.");
+                        }
+                    } catch (e) { console.error(e); }
+                }
+
                 async function deleteTable(id) {
                     if (!confirm("Bu masayı silmek istediğinize emin misiniz?")) return;
                     try {
@@ -405,7 +466,7 @@
                             loadAdminTables();
                         } else {
                             let err = await res.json();
-                            alert(err.message || "Masa silinemez (üzerinde aktif hesap/sipariş olabilir).");
+                            alert(err.message || "Masa silinemez.");
                         }
                     } catch (e) { console.error(e); }
                 }
@@ -418,12 +479,14 @@
                         const body = document.getElementById('usersTableBody');
                         body.innerHTML = '';
                         users.forEach(u => {
+                            const formattedDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString('tr-TR') : '-';
                             const row = document.createElement('tr');
                             row.innerHTML = `
                                 <td class="py-3.5 px-6 font-mono text-xs text-gray-500">#${u.id}</td>
                                 <td class="py-3.5 px-6 font-semibold text-gray-800">${u.username}</td>
                                 <td class="py-3.5 px-6">${u.fullName}</td>
                                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${u.roleName === 'Admin' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-700'}">${u.roleName}</span></td>
+                                <td class="py-3.5 px-6 text-xs text-gray-500">${formattedDate}</td>
                                 <td class="py-3.5 px-6 text-right">
                                     <button onclick="deleteUser(${u.id})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
                                 </td>

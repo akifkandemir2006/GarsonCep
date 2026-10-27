@@ -92,7 +92,7 @@ namespace GarsonCep.API.Controllers
             return Ok(cancelledOrders);
         }
 
-        // 4. PERSONEL LİSTELEME
+        // 4. PERSONEL LİSTELEME (Kayıt tarihi ile birlikte)
         [HttpGet("users")]
         public async Task<IActionResult> GetUsers()
         {
@@ -105,18 +105,19 @@ namespace GarsonCep.API.Controllers
                     u.Username,
                     u.FullName,
                     RoleName = u.Role != null ? u.Role.Name : "Rol Yok",
-                    u.RoleId
+                    u.RoleId,
+                    u.CreatedAt
                 })
                 .ToListAsync();
 
             return Ok(users);
         }
 
-        // 5. YENİ PERSONEL EKLEME
+        // 5. YENİ PERSONEL EKLEME (Otomatik CreatedAt ataması ile)
         [HttpPost("users")]
         public async Task<IActionResult> AddUser([FromBody] CreateUserDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.FullName))
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.FullName))
                 return BadRequest(new { message = "Kullanıcı adı ve ad soyad zorunludur." });
 
             var exists = await _context.Users.AnyAsync(u => u.Username == dto.Username);
@@ -130,7 +131,8 @@ namespace GarsonCep.API.Controllers
                 PasswordHash = dto.Password,
                 PinCode = dto.PinCode,
                 RoleId = dto.RoleId,
-                IsActive = true
+                IsActive = true,
+                CreatedAt = DateTime.Now
             };
 
             _context.Users.Add(user);
@@ -157,7 +159,7 @@ namespace GarsonCep.API.Controllers
         [HttpPost("products")]
         public async Task<IActionResult> AddProduct([FromBody] CreateProductDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price <= 0)
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Name) || dto.Price <= 0)
                 return BadRequest(new { message = "Geçerli bir ürün adı ve fiyat giriniz." });
 
             var product = new Product
@@ -191,7 +193,7 @@ namespace GarsonCep.API.Controllers
         [HttpPost("tables")]
         public async Task<IActionResult> AddTable([FromBody] TableDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.TableNumber))
+            if (dto == null || string.IsNullOrWhiteSpace(dto.TableNumber))
                 return BadRequest(new { message = "Masa numarası/adı boş olamaz." });
 
             var exists = await _context.Tables.AnyAsync(t => t.TableNumber == dto.TableNumber);
@@ -218,7 +220,6 @@ namespace GarsonCep.API.Controllers
             if (table == null)
                 return NotFound(new { message = "Masa bulunamadı." });
 
-            // Masaya ait aktif sipariş var mı doğrudan Orders tablosundan kontrol ediyoruz
             var hasActiveOrders = await _context.Orders
                 .AnyAsync(o => o.TableId == id && o.Status != "Kapatıldı" && o.Status != "İptal Edildi");
 
@@ -230,9 +231,30 @@ namespace GarsonCep.API.Controllers
 
             return Ok(new { message = "Masa başarıyla silindi." });
         }
+
+        // 11. MASAYI DÜZENLEME (Güncelleme)
+        [HttpPut("tables/{id}")]
+        public async Task<IActionResult> UpdateTable(int id, [FromBody] TableDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.TableNumber))
+                return BadRequest(new { message = "Masa numarası/adı boş olamaz." });
+
+            var table = await _context.Tables.FindAsync(id);
+            if (table == null)
+                return NotFound(new { message = "Masa bulunamadı." });
+
+            var exists = await _context.Tables.AnyAsync(t => t.TableNumber == dto.TableNumber && t.Id != id);
+            if (exists)
+                return BadRequest(new { message = "Bu masa numarası zaten kayıtlı." });
+
+            table.TableNumber = dto.TableNumber;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Masa başarıyla güncellendi.", table });
+        }
     }
 
-    // Yardimci DTO Sınıfları (Eğer projede başka bir yerde tanımlı değilse burada kalabilir)
+    // Yardımcı DTO Sınıfları
     public class TableDto
     {
         public string TableNumber { get; set; } = string.Empty;
