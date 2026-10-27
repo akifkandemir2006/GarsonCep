@@ -141,7 +141,37 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Personel başarıyla eklendi." });
         }
 
-        // 6. PERSONEL SİLME (Pasife Alma)
+        // 6. PERSONELİ DÜZENLEME (Güncelleme)
+        [HttpPut("users/{id}")]
+        public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.FullName))
+                return BadRequest(new { message = "Kullanıcı adı ve ad soyad zorunludur." });
+
+            var user = await _context.Users.FindAsync(id);
+            if (user == null)
+                return NotFound(new { message = "Personel bulunamadı." });
+
+            var exists = await _context.Users.AnyAsync(u => u.Username == dto.Username && u.Id != id);
+            if (exists)
+                return BadRequest(new { message = "Bu kullanıcı adı zaten başka bir personel tarafından kullanılıyor." });
+
+            user.Username = dto.Username;
+            user.FullName = dto.FullName;
+            user.RoleId = dto.RoleId;
+
+            // Eğer yeni şifre girildiyse güncelleniyor, boş bırakıldıysa eskisi korunuyor
+            if (!string.IsNullOrWhiteSpace(dto.Password))
+            {
+                user.PasswordHash = dto.Password;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Personel başarıyla güncellendi." });
+        }
+
+        // 7. PERSONEL SİLME (Pasife Alma)
         [HttpDelete("users/{id}")]
         public async Task<IActionResult> DeleteUser(int id)
         {
@@ -155,7 +185,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Personel silindi." });
         }
 
-        // 7. MENÜYE ÜRÜN EKLEME
+        // 8. MENÜYE ÜRÜN EKLEME
         [HttpPost("products")]
         public async Task<IActionResult> AddProduct([FromBody] CreateProductDto dto)
         {
@@ -175,7 +205,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Ürün menüye eklendi." });
         }
 
-        // 8. MENÜDEN ÜRÜN SİLME
+        // 9. MENÜDEN ÜRÜN SİLME
         [HttpDelete("products/{id}")]
         public async Task<IActionResult> DeleteProduct(int id)
         {
@@ -189,7 +219,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Ürün menüden kaldırıldı." });
         }
 
-        // 9. YENİ MASA EKLEME (Admin Paneli İçin)
+        // 10. YENİ MASA EKLEME (Admin Paneli İçin)
         [HttpPost("tables")]
         public async Task<IActionResult> AddTable([FromBody] TableDto dto)
         {
@@ -212,7 +242,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Masa başarıyla eklendi.", table });
         }
 
-        // 10. MASAYI SİLME (Admin Paneli İçin)
+        // 11. MASAYI SİLME (Admin Paneli İçin)
         [HttpDelete("tables/{id}")]
         public async Task<IActionResult> DeleteTable(int id)
         {
@@ -232,7 +262,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Masa başarıyla silindi." });
         }
 
-        // 11. MASAYI DÜZENLEME (Güncelleme)
+        // 12. MASAYI DÜZENLEME (Güncelleme)
         [HttpPut("tables/{id}")]
         public async Task<IActionResult> UpdateTable(int id, [FromBody] TableDto dto)
         {
@@ -258,5 +288,13 @@ namespace GarsonCep.API.Controllers
     public class TableDto
     {
         public string TableNumber { get; set; } = string.Empty;
+    }
+
+    public class UpdateUserDto
+    {
+        public string Username { get; set; } = string.Empty;
+        public string FullName { get; set; } = string.Empty;
+        public string? Password { get; set; }
+        public int RoleId { get; set; }
     }
 }

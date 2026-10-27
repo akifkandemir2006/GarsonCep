@@ -270,6 +270,39 @@
         </div>
     </div>
 
+    <!-- PERSONEL DÜZENLEME MODALI -->
+    <div id="editUserModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4">
+            <h3 class="text-lg font-bold text-gray-800 border-b pb-3">Personeli Düzenle</h3>
+            <div class="space-y-3">
+                <input type="hidden" id="editUserId">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Kullanıcı Adı</label>
+                    <input type="text" id="editUsername" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Ad Soyad</label>
+                    <input type="text" id="editFullName" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Yeni Şifre <span class="text-gray-400 font-normal">(Değiştirmek istemiyorsanız boş bırakın)</span></label>
+                    <input type="password" id="editPassword" placeholder="••••••••" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Rol</label>
+                    <select id="editRoleId" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <option value="2">Garson</option>
+                        <option value="1">Yönetici (Admin)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeEditUserModal()" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="updateUser()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Güncelle</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ÜRÜN EKLEME MODALI -->
     <div id="addProductModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4">
@@ -441,7 +474,6 @@
                     }
 
                     try {
-                        // Backend [FromBody] ile TableDto beklediği için veriyi JSON gövdesinde gönderiyoruz
                         let res = await fetch(`/api/Admin/tables/${id}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
@@ -480,6 +512,7 @@
                         body.innerHTML = '';
                         users.forEach(u => {
                             const formattedDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString('tr-TR') : '-';
+                            const roleIdVal = u.roleId || (u.roleName === 'Admin' ? 1 : 2);
                             const row = document.createElement('tr');
                             row.innerHTML = `
                                 <td class="py-3.5 px-6 font-mono text-xs text-gray-500">#${u.id}</td>
@@ -487,7 +520,8 @@
                                 <td class="py-3.5 px-6">${u.fullName}</td>
                                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${u.roleName === 'Admin' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-700'}">${u.roleName}</span></td>
                                 <td class="py-3.5 px-6 text-xs text-gray-500">${formattedDate}</td>
-                                <td class="py-3.5 px-6 text-right">
+                                <td class="py-3.5 px-6 text-right space-x-2">
+                                    <button onclick="openEditUserModal(${u.id}, '${u.username}', '${u.fullName}', ${roleIdVal})" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Düzenle</button>
                                     <button onclick="deleteUser(${u.id})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
                                 </td>
                             `;
@@ -516,6 +550,61 @@
                     } else {
                         let err = await res.json();
                         alert(err.message || "Personel eklenemedi.");
+                    }
+                }
+
+                function openEditUserModal(id, username, fullName, roleId) {
+                    document.getElementById('editUserId').value = id;
+                    document.getElementById('editUsername').value = username;
+                    document.getElementById('editFullName').value = fullName;
+                    document.getElementById('editPassword').value = '';
+                    document.getElementById('editRoleId').value = roleId;
+                    document.getElementById('editUserModal').classList.remove('hidden');
+                }
+
+                function closeEditUserModal() {
+                    document.getElementById('editUserModal').classList.add('hidden');
+                }
+
+                async function updateUser() {
+                    const id = document.getElementById('editUserId').value;
+                    const username = document.getElementById('editUsername').value.trim();
+                    const fullName = document.getElementById('editFullName').value.trim();
+                    const password = document.getElementById('editPassword').value.trim();
+                    const roleId = parseInt(document.getElementById('editRoleId').value);
+
+                    if (!username || !fullName) {
+                        alert("Kullanıcı adı ve ad soyad boş bırakılamaz.");
+                        return;
+                    }
+
+                    const payload = {
+                        username: username,
+                        fullName: fullName,
+                        roleId: roleId
+                    };
+
+                    if (password) {
+                        payload.password = password;
+                    }
+
+                    try {
+                        let res = await fetch(`/api/Admin/users/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (res.ok) {
+                            closeEditUserModal();
+                            loadUsers();
+                        } else {
+                            let err = await res.json();
+                            alert(err.message || "Personel güncellenemedi.");
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        alert("Personel güncellenirken bir hata oluştu.");
                     }
                 }
 
