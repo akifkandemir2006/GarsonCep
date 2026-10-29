@@ -142,17 +142,17 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Sipariş başarıyla kaldırıldı." });
         }
 
-        // --- Parçalı Ödeme Endpoint'i ---
-        [HttpPost("partial-payment")]
-        public async Task<IActionResult> ProcessPartialPayment([FromBody] PaymentDto dto)
+        // --- Sipariş Bazlı Ödeme Endpoint'i ---
+        [HttpPost("pay-selected-orders")]
+        public async Task<IActionResult> PaySelectedOrders([FromBody] PayOrdersDto dto)
         {
-            var result = await _restaurantService.ProcessPartialPaymentAsync(dto);
+            var result = await _restaurantService.PaySelectedOrdersAsync(dto);
             if (!result.Success) return BadRequest(new { message = result.Message });
 
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { success = true, remainingAmount = result.RemainingAmount, message = result.Message });
         }
-        // --------------------------------
+        // -------------------------------------
     }
 
     // DTO Sınıfları

@@ -88,25 +88,33 @@ namespace GarsonCep.API.Services
             return true;
         }
 
+        // --- Mutfak ve Teslimat Siparişlerini Masa Bazlı Gruplayan Metot ---
         public async Task<IEnumerable<object>> GetKitchenOrdersAsync()
         {
-            return await _context.Orders
+            var orders = await _context.Orders
                 .Where(o => o.Status != "Kapatıldı" && o.Status != "İptal Edildi")
                 .AsNoTracking()
-                .OrderByDescending(o => o.Id)
-                .Select(o => new
-                {
-                    id = o.Id,
-                    tableId = o.TableId,
-                    tableNumber = o.TableNumber ?? "Masa",
-                    itemsDescription = o.ItemsDescription ?? "Ürün açıklaması yok",
-                    totalAmount = o.TotalAmount,
-                    waiterName = o.WaiterName ?? "Personel",
-                    status = o.Status ?? "Hazırlanıyor",
-                    createdAt = o.CreatedAt
-                })
+                .OrderBy(o => o.CreatedAt)
                 .ToListAsync();
+
+            var groupedOrders = orders
+                .GroupBy(o => new { o.TableId, o.TableNumber, o.Status })
+                .Select(g => new
+                {
+                    tableId = g.Key.TableId,
+                    tableNumber = g.Key.TableNumber ?? "Masa",
+                    status = g.Key.Status ?? "Hazırlanıyor",
+                    orderIds = g.Select(o => o.Id).ToList(),
+                    itemsDescriptions = g.Select(o => o.ItemsDescription ?? "Ürün açıklaması yok").ToList(),
+                    waiterName = g.First().WaiterName ?? "Personel",
+                    createdAt = g.Min(o => o.CreatedAt)
+                })
+                .Cast<object>()
+                .ToList();
+
+            return groupedOrders;
         }
+        // ------------------------------------------------------------------
 
         public async Task<bool> CreateOrderAsync(OrderCreateDto dto)
         {
@@ -142,19 +150,19 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        public async Task<(bool Success, string Message)> MoveTableAsync(int sourceTableId, int targetTableId)
+        public async Task<ServiceResult> MoveTableAsync(int sourceTableId, int targetTableId)
         {
             if (sourceTableId == targetTableId)
-                return (false, "Kaynak ve hedef masa aynı olamaz.");
+                return new ServiceResult { Success = false, Message = "Kaynak ve hedef masa aynı olamaz." };
 
             var sourceTable = await _context.Tables.FindAsync(sourceTableId);
             var targetTable = await _context.Tables.FindAsync(targetTableId);
 
             if (sourceTable == null || targetTable == null)
-                return (false, "Masa bulunamadı.");
+                return new ServiceResult { Success = false, Message = "Masa bulunamadı." };
 
             if (targetTable.Status == "Dolu" || targetTable.Status == "Occupied")
-                return (false, "Hedef masa zaten dolu!");
+                return new ServiceResult { Success = false, Message = "Hedef masa zaten dolu!" };
 
             var orders = await _context.Orders.Where(o => o.TableId == sourceTableId && o.Status != "Kapatıldı").ToListAsync();
 
@@ -171,22 +179,22 @@ namespace GarsonCep.API.Services
             sourceTable.CurrentTotal = 0;
 
             await _context.SaveChangesAsync();
-            return (true, "Masa başarıyla taşındı.");
+            return new ServiceResult { Success = true, Message = "Masa başarıyla taşındı." };
         }
 
-        public async Task<(bool Success, string Message)> MergeTablesAsync(int sourceTableId, int targetTableId)
+        public async Task<ServiceResult> MergeTablesAsync(int sourceTableId, int targetTableId)
         {
             if (sourceTableId == targetTableId)
-                return (false, "Aynı masalar birleştirilemez.");
+                return new ServiceResult { Success = false, Message = "Aynı masalar birleştirilemez." };
 
             var sourceTable = await _context.Tables.FindAsync(sourceTableId);
             var targetTable = await _context.Tables.FindAsync(targetTableId);
 
             if (sourceTable == null || targetTable == null)
-                return (false, "Masa bulunamadı.");
+                return new ServiceResult { Success = false, Message = "Masa bulunamadı." };
 
             if (sourceTable.Status == "Boş" || sourceTable.Status == "Empty")
-                return (false, "Kaynak masada aktif hesap bulunmuyor.");
+                return new ServiceResult { Success = false, Message = "Kaynak masada aktif hesap bulunmuyor." };
 
             var orders = await _context.Orders.Where(o => o.TableId == sourceTableId && o.Status != "Kapatıldı").ToListAsync();
 
@@ -203,7 +211,7 @@ namespace GarsonCep.API.Services
             sourceTable.CurrentTotal = 0;
 
             await _context.SaveChangesAsync();
-            return (true, "Masalar başarıyla birleştirildi.");
+            return new ServiceResult { Success = true, Message = "Masalar başarıyla birleştirildi." };
         }
 
         public async Task<bool> CancelOrderAsync(int orderId, string reason)
@@ -244,36 +252,43 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // --- Yeni Eklenen Parçalı Ödeme Metodu ---
-        public async Task<(bool Success, string Message, decimal RemainingAmount)> ProcessPartialPaymentAsync(PaymentDto dto)
+        // --- Sipariş Bazlı Parçalı Ödeme Metodu ---
+        public async Task<PaymentResultDto> PaySelectedOrdersAsync(PayOrdersDto dto)
         {
             var table = await _context.Tables.FindAsync(dto.TableId);
-            if (table == null) return (false, "Masa bulunamadı.", 0);
+            if (table == null)
+                return new PaymentResultDto { Success = false, Message = "Masa bulunamadı.", RemainingAmount = 0 };
 
-            if (dto.PaidAmount <= 0)
-                return (false, "Geçersiz ödeme tutarı.", table.CurrentTotal);
+            var ordersToPay = await _context.Orders
+                .Where(o => dto.OrderIds.Contains(o.Id) && o.TableId == dto.TableId && o.Status != "Kapatıldı")
+                .ToListAsync();
 
-            if (dto.PaidAmount > table.CurrentTotal)
-                return (false, "Ödenen tutar masa toplamından büyük olamaz.", table.CurrentTotal);
+            if (!ordersToPay.Any())
+                return new PaymentResultDto { Success = false, Message = "Ödenecek geçerli sipariş bulunamadı.", RemainingAmount = table.CurrentTotal };
 
-            // Kalan tutarı düş
-            table.CurrentTotal -= dto.PaidAmount;
+            decimal paidAmount = ordersToPay.Sum(o => o.TotalAmount);
 
-            // Eğer bakiye tamamen sıfırlandıysa masayı otomatik kapat
+            foreach (var order in ordersToPay)
+            {
+                order.Status = "Kapatıldı";
+            }
+
+            table.CurrentTotal = Math.Max(0, table.CurrentTotal - paidAmount);
+
             if (table.CurrentTotal <= 0)
             {
                 table.Status = "Boş";
                 table.CurrentTotal = 0;
-
-                var orders = await _context.Orders.Where(o => o.TableId == dto.TableId && o.Status != "Kapatıldı").ToListAsync();
-                foreach (var order in orders)
-                {
-                    order.Status = "Kapatıldı";
-                }
             }
 
             await _context.SaveChangesAsync();
-            return (true, $"Ödeme başarıyla alındı ({dto.PaymentType}).", table.CurrentTotal);
+
+            return new PaymentResultDto
+            {
+                Success = true,
+                RemainingAmount = table.CurrentTotal,
+                Message = $"{paidAmount:F2} ₺ tutarında {dto.PaymentType} ödemesi alındı."
+            };
         }
         // ----------------------------------------
     }

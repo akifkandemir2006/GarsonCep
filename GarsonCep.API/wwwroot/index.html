@@ -124,7 +124,7 @@
             </div>
             <div id="modalOrderContent" class="p-6 overflow-y-auto space-y-4 flex-1"></div>
 
-            <!-- Parçalı Ödeme ve Hesap Kapama Alanı Eklendi -->
+            <!-- Parçalı Ödeme ve Hesap Kapama Alanı -->
             <div class="px-6 py-3 bg-gray-50 border-t space-y-3">
                 <h4 class="font-bold text-gray-700 text-xs uppercase tracking-wider">💳 Hızlı / Parçalı Ödeme</h4>
                 <div class="flex space-x-2">
@@ -406,41 +406,45 @@
                     });
                 }
 
+                // --- Mutfak Siparişleri Paneli (Masa Bazlı Gruplanmış) ---
                 async function fetchKitchenOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
-                        let orders = await res.json();
+                        let groupedOrders = await res.json();
                         const grid = document.getElementById('kitchenOrdersGrid');
                         grid.innerHTML = '';
 
-                        const kitchenOrders = orders.filter(o => (o.status || o.Status) === 'Hazırlanıyor');
+                        const kitchenOrders = groupedOrders.filter(o => (o.status || o.Status) === 'Hazırlanıyor');
 
                         if (!kitchenOrders || kitchenOrders.length === 0) {
                             grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Mutfakta bekleyen aktif sipariş yok.</div>`;
                             return;
                         }
 
-                        kitchenOrders.forEach(order => {
-                            const orderId = order.id || order.Id;
-                            const tableNo = order.tableNumber || order.TableNumber || 'Masa';
-                            const orderStatus = order.status || order.Status || 'Hazırlanıyor';
-                            const itemsDesc = order.itemsDescription || order.ItemsDescription || '';
-                            const waiter = order.waiterName || order.WaiterName || 'Personel';
+                        kitchenOrders.forEach(group => {
+                            const tableNo = group.tableNumber || group.TableNumber || 'Masa';
+                            const orderStatus = group.status || group.Status || 'Hazırlanıyor';
+                            const itemsList = group.itemsDescriptions || group.ItemsDescriptions || [];
+                            const waiter = group.waiterName || group.WaiterName || 'Personel';
+                            const orderIds = group.orderIds || group.OrderIds || [];
 
                             const card = document.createElement('div');
-                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4";
+                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-orange-500";
+
+                            let itemsHtml = itemsList.map(desc => `<div class="py-1 border-b border-gray-100 last:border-none">• ${desc}</div>`).join('');
+
                             card.innerHTML = `
                                 <div class="flex justify-between items-center border-b pb-3">
                                     <span class="font-bold text-gray-800 text-base">${tableNo}</span>
                                     <span class="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full font-semibold">${orderStatus}</span>
                                 </div>
-                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
-                                    ${itemsDesc}
+                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border space-y-1">
+                                    ${itemsHtml}
                                 </div>
                                 <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
                                     <span>Garson: <strong>${waiter}</strong></span>
-                                    <button onclick="updateOrderStatus(${orderId}, 'Hazır')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
-                                        Hazırlandı ✓
+                                    <button onclick='updateTableKitchenStatus(${JSON.stringify(orderIds)}, "Hazır")' class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
+                                        Masayı Hazırla ✓
                                     </button>
                                 </div>
                             `;
@@ -451,52 +455,43 @@
                     }
                 }
 
-                async function updateOrderStatus(orderId, newStatus) {
-                    try {
-                        let res = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: newStatus })
-                        });
-                        if (res.ok) refreshActiveView();
-                    } catch (e) {
-                        console.error("Durum güncellenemedi:", e);
-                    }
-                }
-
+                // --- Teslim Edilecekler Paneli (Masa Bazlı Gruplanmış) ---
                 async function fetchDeliveryOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
-                        let orders = await res.json();
+                        let groupedOrders = await res.json();
                         const grid = document.getElementById('deliveryOrdersGrid');
                         grid.innerHTML = '';
 
-                        const readyOrders = orders.filter(o => (o.status || o.Status) === 'Hazır');
+                        const readyOrders = groupedOrders.filter(o => (o.status || o.Status) === 'Hazır');
 
                         if (!readyOrders || readyOrders.length === 0) {
                             grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Teslim edilecek hazır sipariş bulunmuyor.</div>`;
                             return;
                         }
 
-                        readyOrders.forEach(order => {
-                            const orderId = order.id || order.Id;
-                            const tableNo = order.tableNumber || order.TableNumber || 'Masa';
-                            const itemsDesc = order.itemsDescription || order.ItemsDescription || '';
-                            const waiter = order.waiterName || order.WaiterName || 'Personel';
+                        readyOrders.forEach(group => {
+                            const tableNo = group.tableNumber || group.TableNumber || 'Masa';
+                            const itemsList = group.itemsDescriptions || group.ItemsDescriptions || [];
+                            const waiter = group.waiterName || group.WaiterName || 'Personel';
+                            const orderIds = group.orderIds || group.OrderIds || [];
 
                             const card = document.createElement('div');
                             card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500";
+
+                            let itemsHtml = itemsList.map(desc => `<div class="py-1 border-b border-gray-100 last:border-none">• ${desc}</div>`).join('');
+
                             card.innerHTML = `
                                 <div class="flex justify-between items-center border-b pb-3">
                                     <span class="font-bold text-gray-800 text-base">${tableNo}</span>
                                     <span class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full font-semibold">Hazır 🚀</span>
                                 </div>
-                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border">
-                                    ${itemsDesc}
+                                <div class="text-sm font-medium text-gray-700 bg-gray-50 p-3 rounded-xl border space-y-1">
+                                    ${itemsHtml}
                                 </div>
                                 <div class="flex justify-between items-center pt-2 text-xs text-gray-500">
                                     <span>Garson: <strong>${waiter}</strong></span>
-                                    <button onclick="updateOrderStatus(${orderId}, 'Teslim Edildi')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
+                                    <button onclick='updateTableKitchenStatus(${JSON.stringify(orderIds)}, "Teslim Edildi")' class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold transition shadow-sm">
                                         Masaya Teslim Et ➔
                                     </button>
                                 </div>
@@ -505,6 +500,22 @@
                         });
                     } catch (e) {
                         console.error("Teslimat siparişleri çekilemedi:", e);
+                    }
+                }
+
+                // --- Masa Bazlı Toplu Durum Güncelleme Fonksiyonu ---
+                async function updateTableKitchenStatus(orderIds, newStatus) {
+                    try {
+                        for (const orderId of orderIds) {
+                            await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: newStatus })
+                            });
+                        }
+                        refreshActiveView();
+                    } catch (e) {
+                        console.error("Toplu durum güncellenemedi:", e);
                     }
                 }
 
@@ -583,7 +594,6 @@
                     }
                 }
 
-                // --- Yeni Eklenen Parçalı Ödeme Fonksiyonu ---
                 async function submitPartialPayment() {
                     if (!selectedTableForPayment) {
                         alert("Lütfen önce bir masa seçin.");
@@ -616,15 +626,13 @@
                         let data = await res.json();
                         if (res.ok) {
                             alert(data.message);
-                            amountInput.value = ''; // Inputu temizle
+                            amountInput.value = '';
 
-                            // Güncel kalan tutarı nesne üzerinde güncelle ve ekrana yansıt
                             selectedTableForPayment.currentTotal = data.remainingAmount;
                             selectedTableForPayment.CurrentTotal = data.remainingAmount;
 
                             document.getElementById('modalTotalAmount').innerText = `${data.remainingAmount.toFixed(2)} ₺`;
 
-                            // Eğer bakiye sıfırlandıysa modalı kapat ve listeyi yenile
                             if (data.remainingAmount <= 0) {
                                 closeModal();
                             }
@@ -637,7 +645,6 @@
                         alert("Sunucuya ulaşılamadı.");
                     }
                 }
-                // ------------------------------------------
 
                 function closeModal() {
                     document.getElementById('orderDetailModal').classList.add('hidden');

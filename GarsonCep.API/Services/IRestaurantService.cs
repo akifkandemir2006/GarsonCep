@@ -14,10 +14,15 @@ namespace GarsonCep.API.Services
         Task<IEnumerable<object>> GetKitchenOrdersAsync();
         Task<bool> CreateOrderAsync(OrderCreateDto dto);
         Task<bool> UpdateOrderStatusAsync(int orderId, string status);
-        Task<(bool Success, string Message)> MoveTableAsync(int sourceTableId, int targetTableId);
-        Task<(bool Success, string Message)> MergeTablesAsync(int sourceTableId, int targetTableId);
+
+        // Servis sınıfınızdaki ServiceResult dönen imzalarla birebir uyumlu hale getirildi:
+        Task<ServiceResult> MoveTableAsync(int sourceTableId, int targetTableId);
+        Task<ServiceResult> MergeTablesAsync(int sourceTableId, int targetTableId);
+
         Task<bool> CancelOrderAsync(int orderId, string reason);
         Task<bool> DeleteOrderAsync(int orderId);
-        Task<(bool Success, string Message, decimal RemainingAmount)> ProcessPartialPaymentAsync(PaymentDto dto);
+
+        // Sipariş bazlı parçalı ödeme imzası:
+        Task<PaymentResultDto> PaySelectedOrdersAsync(PayOrdersDto dto);
     }
 }
