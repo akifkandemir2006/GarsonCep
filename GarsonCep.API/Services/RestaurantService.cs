@@ -88,7 +88,7 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // --- Mutfak ve Teslimat Siparişlerini Masa Bazlı Gruplayan Metot ---
+        // --- Mutfak ve Teslimat İçin Ürün Bazlı Tiklenebilir Gruplama ---
         public async Task<IEnumerable<object>> GetKitchenOrdersAsync()
         {
             var orders = await _context.Orders
@@ -97,6 +97,7 @@ namespace GarsonCep.API.Services
                 .OrderBy(o => o.CreatedAt)
                 .ToListAsync();
 
+            // Masaya ve duruma göre gruplayıp, her grubun içine o kalemlerin bireysel ID ve açıklamalarını ekliyoruz
             var groupedOrders = orders
                 .GroupBy(o => new { o.TableId, o.TableNumber, o.Status })
                 .Select(g => new
@@ -104,17 +105,21 @@ namespace GarsonCep.API.Services
                     tableId = g.Key.TableId,
                     tableNumber = g.Key.TableNumber ?? "Masa",
                     status = g.Key.Status ?? "Hazırlanıyor",
-                    orderIds = g.Select(o => o.Id).ToList(),
-                    itemsDescriptions = g.Select(o => o.ItemsDescription ?? "Ürün açıklaması yok").ToList(),
                     waiterName = g.First().WaiterName ?? "Personel",
-                    createdAt = g.Min(o => o.CreatedAt)
+                    createdAt = g.Min(o => o.CreatedAt),
+                    // Her bir ürün satırının kendi ID'si ve metni
+                    items = g.Select(o => new
+                    {
+                        orderId = o.Id,
+                        description = o.ItemsDescription ?? "Ürün açıklaması yok"
+                    }).ToList()
                 })
                 .Cast<object>()
                 .ToList();
 
             return groupedOrders;
         }
-        // ------------------------------------------------------------------
+        // -------------------------------------------------------------
 
         public async Task<bool> CreateOrderAsync(OrderCreateDto dto)
         {
@@ -252,7 +257,6 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // --- Sipariş Bazlı Parçalı Ödeme Metodu ---
         public async Task<PaymentResultDto> PaySelectedOrdersAsync(PayOrdersDto dto)
         {
             var table = await _context.Tables.FindAsync(dto.TableId);
@@ -290,6 +294,5 @@ namespace GarsonCep.API.Services
                 Message = $"{paidAmount:F2} ₺ tutarında {dto.PaymentType} ödemesi alındı."
             };
         }
-        // ----------------------------------------
     }
 }
