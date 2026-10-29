@@ -22,6 +22,23 @@ namespace GarsonCep.API.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("GarsonCep.API.Models.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Categories");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -110,6 +127,9 @@ namespace GarsonCep.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("bit");
 
@@ -121,6 +141,8 @@ namespace GarsonCep.API.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
 
                     b.ToTable("Products");
                 });
@@ -186,6 +208,9 @@ namespace GarsonCep.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -221,6 +246,7 @@ namespace GarsonCep.API.Migrations
                         new
                         {
                             Id = 1,
+                            CreatedAt = new DateTime(2026, 10, 29, 15, 52, 45, 704, DateTimeKind.Local).AddTicks(4084),
                             FullName = "Sistem Yöneticisi",
                             IsActive = true,
                             PasswordHash = "123",
@@ -258,6 +284,13 @@ namespace GarsonCep.API.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("GarsonCep.API.Models.Product", b =>
+                {
+                    b.HasOne("GarsonCep.API.Models.Category", null)
+                        .WithMany("Products")
+                        .HasForeignKey("CategoryId");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.User", b =>
                 {
                     b.HasOne("GarsonCep.API.Models.Role", "Role")
@@ -267,6 +300,11 @@ namespace GarsonCep.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.Category", b =>
+                {
+                    b.Navigation("Products");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
