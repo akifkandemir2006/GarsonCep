@@ -243,5 +243,38 @@ namespace GarsonCep.API.Services
             await _context.SaveChangesAsync();
             return true;
         }
+
+        // --- Yeni Eklenen Parçalı Ödeme Metodu ---
+        public async Task<(bool Success, string Message, decimal RemainingAmount)> ProcessPartialPaymentAsync(PaymentDto dto)
+        {
+            var table = await _context.Tables.FindAsync(dto.TableId);
+            if (table == null) return (false, "Masa bulunamadı.", 0);
+
+            if (dto.PaidAmount <= 0)
+                return (false, "Geçersiz ödeme tutarı.", table.CurrentTotal);
+
+            if (dto.PaidAmount > table.CurrentTotal)
+                return (false, "Ödenen tutar masa toplamından büyük olamaz.", table.CurrentTotal);
+
+            // Kalan tutarı düş
+            table.CurrentTotal -= dto.PaidAmount;
+
+            // Eğer bakiye tamamen sıfırlandıysa masayı otomatik kapat
+            if (table.CurrentTotal <= 0)
+            {
+                table.Status = "Boş";
+                table.CurrentTotal = 0;
+
+                var orders = await _context.Orders.Where(o => o.TableId == dto.TableId && o.Status != "Kapatıldı").ToListAsync();
+                foreach (var order in orders)
+                {
+                    order.Status = "Kapatıldı";
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return (true, $"Ödeme başarıyla alındı ({dto.PaymentType}).", table.CurrentTotal);
+        }
+        // ----------------------------------------
     }
 }

@@ -18,5 +18,6 @@ namespace GarsonCep.API.Services
         Task<(bool Success, string Message)> MergeTablesAsync(int sourceTableId, int targetTableId);
         Task<bool> CancelOrderAsync(int orderId, string reason);
         Task<bool> DeleteOrderAsync(int orderId);
+        Task<(bool Success, string Message, decimal RemainingAmount)> ProcessPartialPaymentAsync(PaymentDto dto);
     }
 }

@@ -141,8 +141,21 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { message = "Sipariş başarıyla kaldırıldı." });
         }
+
+        // --- Parçalı Ödeme Endpoint'i ---
+        [HttpPost("partial-payment")]
+        public async Task<IActionResult> ProcessPartialPayment([FromBody] PaymentDto dto)
+        {
+            var result = await _restaurantService.ProcessPartialPaymentAsync(dto);
+            if (!result.Success) return BadRequest(new { message = result.Message });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, remainingAmount = result.RemainingAmount, message = result.Message });
+        }
+        // --------------------------------
     }
 
+    // DTO Sınıfları
     public class StatusUpdateDto { public string Status { get; set; } = string.Empty; }
     public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
