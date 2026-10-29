@@ -30,7 +30,7 @@ namespace GarsonCep.API.Services
 
         public async Task<IEnumerable<Product>> GetFullMenuAsync()
         {
-            return await _context.Products.Include(p => p.Category).AsNoTracking().ToListAsync();
+            return await _context.Products.AsNoTracking().ToListAsync();
         }
 
         public async Task<object?> GetTableDetailsAsync(int tableId)
@@ -234,7 +234,6 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // İptal edilen siparişi veritabanından kaldıran metot
         public async Task<bool> DeleteOrderAsync(int orderId)
         {
             var order = await _context.Orders.FindAsync(orderId);

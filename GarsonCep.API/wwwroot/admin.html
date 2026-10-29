@@ -156,11 +156,19 @@
 
             <!-- 4. MENÜ YÖNETİMİ SEKME İÇERİĞİ -->
             <section id="view-menu" class="hidden space-y-6">
-                <div class="flex justify-between items-center">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <h3 class="text-xl font-bold text-gray-800">Menü ve Ürün Listesi</h3>
-                    <button onclick="openAddProductModal()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
-                        + Yeni Ürün Ekle
-                    </button>
+
+                    <div class="flex items-center space-x-3 w-full sm:w-auto">
+                        <!-- Aktif Çalışan Kategori Ayracı (Filtre) -->
+                        <select id="menuCategoryFilter" onchange="filterProductsByCategory()" class="bg-white border rounded-xl px-3 py-2 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-sm">
+                            <option value="ALL">Tüm Kategoriler</option>
+                        </select>
+
+                        <button onclick="openAddProductModal()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm shrink-0">
+                            + Yeni Ürün Ekle
+                        </button>
+                    </div>
                 </div>
                 <div class="bg-white border rounded-2xl overflow-hidden shadow-sm">
                     <table class="w-full text-left border-collapse">
@@ -613,25 +621,81 @@
                     if (res.ok) loadUsers();
                 }
 
+                // MENÜ YÖNETİMİ VE AKTİF KATEGORİ AYRACI (FİLTRE) FONKSİYONLARI
+                let allProductsCache = [];
+
                 async function loadProducts() {
                     try {
-                        let res = await fetch('/api/Restaurant/products');
-                        let prods = await res.json();
-                        const body = document.getElementById('productsTableBody');
-                        body.innerHTML = '';
-                        prods.forEach(p => {
-                            const row = document.createElement('tr');
-                            row.innerHTML = `
-                                <td class="py-3.5 px-6 font-semibold text-gray-800">${p.name}</td>
-                                <td class="py-3.5 px-6"><span class="bg-gray-100 px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600">${p.category}</span></td>
-                                <td class="py-3.5 px-6 font-bold text-orange-600">${p.price.toFixed(2)} ₺</td>
-                                <td class="py-3.5 px-6 text-right">
-                                    <button onclick="deleteProduct(${p.id})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
-                                </td>
-                            `;
-                            body.appendChild(row);
+                        let res = await fetch('/api/Restaurant/menu');
+                        if (!res.ok) res = await fetch('/api/Restaurant/products');
+
+                        allProductsCache = await res.json();
+
+                        populateCategoryFilter(allProductsCache);
+                        renderProductsTable(allProductsCache);
+                    } catch (e) {
+                        console.error("Ürün yükleme hatası:", e);
+                    }
+                }
+
+                function populateCategoryFilter(prods) {
+                    const select = document.getElementById('menuCategoryFilter');
+                    if (!select) return;
+
+                    select.innerHTML = '<option value="ALL">Tüm Kategoriler</option>';
+
+                    const categories = [...new Set(prods.map(p => p.categoryName || p.category || (p.Category ? p.Category.Name : 'Genel')))];
+
+                    categories.forEach(cat => {
+                        if (cat) {
+                            const opt = document.createElement('option');
+                            opt.value = cat;
+                            opt.textContent = cat;
+                            select.appendChild(opt);
+                        }
+                    });
+                }
+
+                function filterProductsByCategory() {
+                    const selectedCategory = document.getElementById('menuCategoryFilter').value;
+
+                    if (selectedCategory === 'ALL') {
+                        renderProductsTable(allProductsCache);
+                    } else {
+                        const filtered = allProductsCache.filter(p => {
+                            const cat = p.categoryName || p.category || (p.Category ? p.Category.Name : 'Genel');
+                            return cat === selectedCategory;
                         });
-                    } catch (e) { console.error(e); }
+                        renderProductsTable(filtered);
+                    }
+                }
+
+                function renderProductsTable(prods) {
+                    const body = document.getElementById('productsTableBody');
+                    body.innerHTML = '';
+
+                    if (!prods || prods.length === 0) {
+                        body.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-gray-400">Bu kategoride ürün bulunmuyor.</td></tr>`;
+                        return;
+                    }
+
+                    prods.forEach(p => {
+                        const prodId = p.id || p.Id;
+                        const prodName = p.name || p.Name;
+                        const prodCat = p.categoryName || p.category || (p.Category ? p.Category.Name : 'Genel');
+                        const prodPrice = p.price || p.Price || 0;
+
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="py-3.5 px-6 font-semibold text-gray-800">${prodName}</td>
+                            <td class="py-3.5 px-6"><span class="bg-orange-50 text-orange-700 px-2.5 py-1 rounded-lg text-xs font-medium">${prodCat}</span></td>
+                            <td class="py-3.5 px-6 font-bold text-orange-600">${prodPrice.toFixed(2)} ₺</td>
+                            <td class="py-3.5 px-6 text-right">
+                                <button onclick="deleteProduct(${prodId})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
+                            </td>
+                        `;
+                        body.appendChild(row);
+                    });
                 }
 
                 async function saveProduct() {
@@ -659,6 +723,7 @@
                     if (res.ok) loadProducts();
                 }
 
+                // İPTAL EDİLEN SİPARİŞLER FONKSİYONLARI
                 async function loadCancelledOrders() {
                     try {
                         let res = await fetch('/api/Admin/cancelled-orders');
@@ -705,6 +770,7 @@
                     }
                 }
 
+                // Modal Yönetimi
                 function openAddTableModal() { document.getElementById('newTableNumber').value = ''; document.getElementById('addTableModal').classList.remove('hidden'); }
                 function closeAddTableModal() { document.getElementById('addTableModal').classList.add('hidden'); }
                 function openAddUserModal() { document.getElementById('addUserModal').classList.remove('hidden'); }
