@@ -192,10 +192,11 @@
                                 <th class="py-3.5 px-6">Tutar</th>
                                 <th class="py-3.5 px-6">İptal Nedeni</th>
                                 <th class="py-3.5 px-6">Tarih</th>
+                                <th class="py-3.5 px-6 text-right">İşlem</th>
                             </tr>
                         </thead>
                         <tbody id="cancelledOrdersTableBody" class="text-sm divide-y text-gray-700">
-                            <tr><td colspan="6" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>
+                            <tr><td colspan="7" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -397,7 +398,6 @@
                     } catch (e) { console.error(e); }
                 }
 
-                // MASA YÖNETİMİ FONKSİYONLARI
                 async function loadAdminTables() {
                     try {
                         let res = await fetch('/api/Restaurant/tables');
@@ -503,7 +503,6 @@
                     } catch (e) { console.error(e); }
                 }
 
-                // PERSONEL YÖNETİMİ FONKSİYONLARI
                 async function loadUsers() {
                     try {
                         let res = await fetch('/api/Admin/users');
@@ -614,7 +613,6 @@
                     if (res.ok) loadUsers();
                 }
 
-                // MENÜ YÖNETİMİ FONKSİYONLARI
                 async function loadProducts() {
                     try {
                         let res = await fetch('/api/Restaurant/products');
@@ -668,10 +666,11 @@
                         const body = document.getElementById('cancelledOrdersTableBody');
                         body.innerHTML = '';
                         if (data.length === 0) {
-                            body.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>`;
+                            body.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>`;
                             return;
                         }
                         data.forEach(item => {
+                            const orderId = item.id || item.Id;
                             const row = document.createElement('tr');
                             row.innerHTML = `
                                 <td class="py-3.5 px-6 font-bold text-gray-800">${item.tableNumber}</td>
@@ -680,13 +679,32 @@
                                 <td class="py-3.5 px-6 font-bold text-rose-600">${item.totalAmount.toFixed(2)} ₺</td>
                                 <td class="py-3.5 px-6"><span class="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg text-xs font-semibold">${item.cancelReason || 'Belirtilmedi'}</span></td>
                                 <td class="py-3.5 px-6 text-xs text-gray-400">${new Date(item.createdAt).toLocaleString('tr-TR')}</td>
+                                <td class="py-3.5 px-6 text-right">
+                                    <button onclick="deleteCancelledOrder(${orderId})" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">🗑️ Kaldır</button>
+                                </td>
                             `;
                             body.appendChild(row);
                         });
                     } catch (e) { console.error(e); }
                 }
 
-                // Modal Yönetimi
+                async function deleteCancelledOrder(orderId) {
+                    if (!confirm("Bu iptal edilen siparişi listeden kaldırmak istediğinize emin misiniz?")) return;
+                    try {
+                        let res = await fetch(`/api/Restaurant/delete-order/${orderId}`, {
+                            method: 'POST'
+                        });
+                        if (res.ok) {
+                            loadCancelledOrders();
+                        } else {
+                            alert("Sipariş kaldırılırken hata oluştu.");
+                        }
+                    } catch (e) {
+                        console.error("Kaldırma hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
+                }
+
                 function openAddTableModal() { document.getElementById('newTableNumber').value = ''; document.getElementById('addTableModal').classList.remove('hidden'); }
                 function closeAddTableModal() { document.getElementById('addTableModal').classList.add('hidden'); }
                 function openAddUserModal() { document.getElementById('addUserModal').classList.remove('hidden'); }

@@ -11,6 +11,7 @@ namespace GarsonCep.API.Data
 
         public DbSet<Table> Tables { get; set; }
         public DbSet<Product> Products { get; set; }
+        public DbSet<Category> Categories { get; set; }
         public DbSet<Order> Orders { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<User> Users { get; set; }
@@ -20,22 +21,20 @@ namespace GarsonCep.API.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // Sistem temel rollerini tanımlıyoruz
             modelBuilder.Entity<Role>().HasData(
                 new Role { Id = 1, Name = "Admin" },
                 new Role { Id = 2, Name = "Garson" }
             );
 
-            // Varsayılan yönetici hesabını ekliyoruz
             modelBuilder.Entity<User>().HasData(
                 new User
                 {
                     Id = 1,
                     Username = "admin",
                     FullName = "Sistem Yöneticisi",
-                    PasswordHash = "123", // İlk giriş için geçici şifre
+                    PasswordHash = "123",
                     PinCode = "1234",
-                    RoleId = 1, // 1 -> Admin Rolü
+                    RoleId = 1,
                     IsActive = true
                 }
             );

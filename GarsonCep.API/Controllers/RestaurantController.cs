@@ -33,6 +33,20 @@ namespace GarsonCep.API.Controllers
             return Ok(products);
         }
 
+        [HttpGet("categories")]
+        public async Task<IActionResult> GetCategories()
+        {
+            var categories = await _restaurantService.GetAllCategoriesAsync();
+            return Ok(categories);
+        }
+
+        [HttpGet("menu")]
+        public async Task<IActionResult> GetMenu()
+        {
+            var menu = await _restaurantService.GetFullMenuAsync();
+            return Ok(menu);
+        }
+
         [HttpGet("table-details/{tableId}")]
         public async Task<IActionResult> GetTableDetails(int tableId)
         {
@@ -117,9 +131,18 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { success = true });
         }
+
+        [HttpPost("delete-order/{id}")]
+        public async Task<IActionResult> DeleteOrder(int id)
+        {
+            var success = await _restaurantService.DeleteOrderAsync(id);
+            if (!success) return NotFound(new { message = "Sipariş bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { message = "Sipariş başarıyla kaldırıldı." });
+        }
     }
 
-    // Küçük DTO sınıfları
     public class StatusUpdateDto { public string Status { get; set; } = string.Empty; }
     public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }

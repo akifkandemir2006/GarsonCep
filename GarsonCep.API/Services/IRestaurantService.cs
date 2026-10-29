@@ -6,6 +6,8 @@ namespace GarsonCep.API.Services
     {
         Task<IEnumerable<Table>> GetAllTablesAsync();
         Task<IEnumerable<Product>> GetAvailableProductsAsync();
+        Task<IEnumerable<Category>> GetAllCategoriesAsync();
+        Task<IEnumerable<Product>> GetFullMenuAsync();
         Task<object?> GetTableDetailsAsync(int tableId);
         Task<bool> CloseTableAsync(int tableId);
         Task<bool> UpdateTableAsync(int tableId, TableUpdateDto updateDto);
@@ -15,5 +17,6 @@ namespace GarsonCep.API.Services
         Task<(bool Success, string Message)> MoveTableAsync(int sourceTableId, int targetTableId);
         Task<(bool Success, string Message)> MergeTablesAsync(int sourceTableId, int targetTableId);
         Task<bool> CancelOrderAsync(int orderId, string reason);
+        Task<bool> DeleteOrderAsync(int orderId);
     }
 }

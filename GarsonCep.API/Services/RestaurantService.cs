@@ -20,7 +20,17 @@ namespace GarsonCep.API.Services
 
         public async Task<IEnumerable<Product>> GetAvailableProductsAsync()
         {
-            return await _context.Products.Where(p => p.IsAvailable).AsNoTracking().ToListAsync();
+            return await _context.Products.AsNoTracking().ToListAsync();
+        }
+
+        public async Task<IEnumerable<Category>> GetAllCategoriesAsync()
+        {
+            return await _context.Categories.AsNoTracking().ToListAsync();
+        }
+
+        public async Task<IEnumerable<Product>> GetFullMenuAsync()
+        {
+            return await _context.Products.Include(p => p.Category).AsNoTracking().ToListAsync();
         }
 
         public async Task<object?> GetTableDetailsAsync(int tableId)
@@ -220,6 +230,17 @@ namespace GarsonCep.API.Services
                 }
             }
 
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        // İptal edilen siparişi veritabanından kaldıran metot
+        public async Task<bool> DeleteOrderAsync(int orderId)
+        {
+            var order = await _context.Orders.FindAsync(orderId);
+            if (order == null) return false;
+
+            _context.Orders.Remove(order);
             await _context.SaveChangesAsync();
             return true;
         }
