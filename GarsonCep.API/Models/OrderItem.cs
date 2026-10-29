@@ -11,7 +11,7 @@
         public Product? Product { get; set; }
 
         public int Quantity { get; set; }
-        public decimal UnitPrice { get; set; } // <-- Hata veren 1. alan eklendi
-        public string? Note { get; set; }       // <-- Hata veren 2. alan eklendi
+        public decimal UnitPrice { get; set; } // Birim fiyat alanı
+        public string? Note { get; set; }      // Ürüne özel not alanı
     }
 }

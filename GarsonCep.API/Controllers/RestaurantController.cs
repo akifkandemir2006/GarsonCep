@@ -26,6 +26,17 @@ namespace GarsonCep.API.Controllers
             return Ok(tables);
         }
 
+        // --- Yeni Masa Ekleme Endpoint'i (İsim çakışma kontrolü ile) ---
+        [HttpPost("create-table")]
+        public async Task<IActionResult> CreateTable([FromBody] TableCreateDto dto)
+        {
+            var result = await _restaurantService.CreateTableAsync(dto);
+            if (!result.Success) return BadRequest(new { message = result.Message });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = result.Message });
+        }
+
         [HttpGet("products")]
         public async Task<IActionResult> GetProducts()
         {
@@ -159,4 +170,5 @@ namespace GarsonCep.API.Controllers
     public class StatusUpdateDto { public string Status { get; set; } = string.Empty; }
     public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
+    public class TableCreateDto { public string TableNumber { get; set; } = string.Empty; }
 }

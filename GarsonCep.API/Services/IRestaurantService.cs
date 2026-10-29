@@ -1,10 +1,15 @@
-﻿using GarsonCep.API.Models;
+﻿using GarsonCep.API.Controllers;
+using GarsonCep.API.Models;
 
 namespace GarsonCep.API.Services
 {
     public interface IRestaurantService
     {
         Task<IEnumerable<Table>> GetAllTablesAsync();
+
+        // --- Yeni Masa Ekleme İmzası ---
+        Task<(bool Success, string Message)> CreateTableAsync(TableCreateDto dto);
+
         Task<IEnumerable<Product>> GetAvailableProductsAsync();
         Task<IEnumerable<Category>> GetAllCategoriesAsync();
         Task<IEnumerable<Product>> GetFullMenuAsync();

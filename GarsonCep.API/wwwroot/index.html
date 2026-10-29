@@ -406,7 +406,7 @@
                     });
                 }
 
-                // --- Mutfak Paneli (Ürün Bazlı Bağımsız Tiklenebilir Kartlar) ---
+                // --- Mutfak Paneli (Ürün Bazlı Tiklenebilir ve Altında Toplu Hazırla Butonlu) ---
                 async function fetchKitchenOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
@@ -425,6 +425,8 @@
                             const tableNo = group.tableNumber || group.TableNumber || 'Masa';
                             const waiter = group.waiterName || group.WaiterName || 'Personel';
                             const items = group.items || group.Items || [];
+
+                            const allOrderIds = items.map(i => i.orderId || i.OrderId);
 
                             const card = document.createElement('div');
                             card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-orange-500";
@@ -446,8 +448,13 @@
                                 <div class="text-sm bg-gray-50 p-3 rounded-xl border space-y-1">
                                     ${itemsHtml}
                                 </div>
-                                <div class="pt-1 text-xs text-gray-500">
-                                    <span>Garson: <strong>${waiter}</strong></span>
+                                <div class="pt-2 flex flex-col space-y-2">
+                                    <div class="text-xs text-gray-500">
+                                        Garson: <strong>${waiter}</strong>
+                                    </div>
+                                    <button onclick='updateTableKitchenStatus(${JSON.stringify(allOrderIds)}, "Hazır")' class="w-full bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center space-x-1">
+                                        <span>✓</span> <span>Karttaki Tüm Ürünleri Hazırla</span>
+                                    </button>
                                 </div>
                             `;
                             grid.appendChild(card);
@@ -457,7 +464,7 @@
                     }
                 }
 
-                // --- Teslim Edilecekler Paneli (Ürün Bazlı Bağımsız Tiklenebilir Kartlar) ---
+                // --- Teslim Edilecekler Paneli (Ürün Bazlı Tiklenebilir ve Altında Toplu Teslim Et Butonlu) ---
                 async function fetchDeliveryOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
@@ -476,6 +483,8 @@
                             const tableNo = group.tableNumber || group.TableNumber || 'Masa';
                             const waiter = group.waiterName || group.WaiterName || 'Personel';
                             const items = group.items || group.Items || [];
+
+                            const allOrderIds = items.map(i => i.orderId || i.OrderId);
 
                             const card = document.createElement('div');
                             card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500";
@@ -497,8 +506,13 @@
                                 <div class="text-sm bg-gray-50 p-3 rounded-xl border space-y-1">
                                     ${itemsHtml}
                                 </div>
-                                <div class="pt-1 text-xs text-gray-500">
-                                    <span>Garson: <strong>${waiter}</strong></span>
+                                <div class="pt-2 flex flex-col space-y-2">
+                                    <div class="text-xs text-gray-500">
+                                        Garson: <strong>${waiter}</strong>
+                                    </div>
+                                    <button onclick='updateTableKitchenStatus(${JSON.stringify(allOrderIds)}, "Teslim Edildi")' class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center space-x-1">
+                                        <span>➔</span> <span>Karttaki Tüm Ürünleri Teslim Et</span>
+                                    </button>
                                 </div>
                             `;
                             grid.appendChild(card);
@@ -521,6 +535,22 @@
                         }
                     } catch (e) {
                         console.error("Ürün durumu güncellenemedi:", e);
+                    }
+                }
+
+                // --- Toplu Durum Güncelleme (Kart Altı Toplu Buton Fonksiyonu) ---
+                async function updateTableKitchenStatus(orderIds, newStatus) {
+                    try {
+                        for (const orderId of orderIds) {
+                            await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: newStatus })
+                            });
+                        }
+                        refreshActiveView();
+                    } catch (e) {
+                        console.error("Toplu durum güncellenemedi:", e);
                     }
                 }
 

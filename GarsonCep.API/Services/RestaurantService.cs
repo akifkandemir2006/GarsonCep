@@ -1,4 +1,5 @@
-﻿using GarsonCep.API.Data;
+﻿using GarsonCep.API.Controllers;
+using GarsonCep.API.Data;
 using GarsonCep.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,33 @@ namespace GarsonCep.API.Services
         public async Task<IEnumerable<Table>> GetAllTablesAsync()
         {
             return await _context.Tables.OrderBy(t => t.Id).AsNoTracking().ToListAsync();
+        }
+
+        // --- Masa Ekleme Metodu (İsim Çakışma Kontrolü Eklenmiş Hali) ---
+        public async Task<(bool Success, string Message)> CreateTableAsync(TableCreateDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.TableNumber))
+                return (false, "Masa numarası boş olamaz.");
+
+            var existingTable = await _context.Tables
+                .FirstOrDefaultAsync(t => t.TableNumber.ToLower() == dto.TableNumber.Trim().ToLower());
+
+            if (existingTable != null)
+            {
+                return (false, "Bu masa numarası zaten kayıtlı.");
+            }
+
+            var newTable = new Table
+            {
+                TableNumber = dto.TableNumber.Trim(),
+                Status = "Boş",
+                CurrentTotal = 0
+            };
+
+            _context.Tables.Add(newTable);
+            await _context.SaveChangesAsync();
+
+            return (true, "Masa başarıyla eklendi.");
         }
 
         public async Task<IEnumerable<Product>> GetAvailableProductsAsync()
@@ -97,7 +125,6 @@ namespace GarsonCep.API.Services
                 .OrderBy(o => o.CreatedAt)
                 .ToListAsync();
 
-            // Masaya ve duruma göre gruplayıp, her grubun içine o kalemlerin bireysel ID ve açıklamalarını ekliyoruz
             var groupedOrders = orders
                 .GroupBy(o => new { o.TableId, o.TableNumber, o.Status })
                 .Select(g => new
@@ -107,7 +134,6 @@ namespace GarsonCep.API.Services
                     status = g.Key.Status ?? "Hazırlanıyor",
                     waiterName = g.First().WaiterName ?? "Personel",
                     createdAt = g.Min(o => o.CreatedAt),
-                    // Her bir ürün satırının kendi ID'si ve metni
                     items = g.Select(o => new
                     {
                         orderId = o.Id,
@@ -121,17 +147,24 @@ namespace GarsonCep.API.Services
         }
         // -------------------------------------------------------------
 
+        // --- OrderCreateDto ve ItemDto Yapısıyla Uyumlu Sipariş Oluşturma Metodu ---
         public async Task<bool> CreateOrderAsync(OrderCreateDto dto)
         {
             if (dto == null || dto.Items == null || dto.Items.Count == 0) return false;
 
             foreach (var item in dto.Items)
             {
+                string description = $"{item.Quantity} x {item.Name}";
+                if (!string.IsNullOrWhiteSpace(item.Note))
+                {
+                    description += $" ({item.Note})";
+                }
+
                 var order = new Order
                 {
                     TableId = dto.TableId,
                     TableNumber = string.IsNullOrWhiteSpace(dto.TableNumber) ? "Masa" : dto.TableNumber,
-                    ItemsDescription = $"{item.Quantity} x {item.Name}",
+                    ItemsDescription = description,
                     TotalAmount = item.Price * item.Quantity,
                     WaiterName = string.IsNullOrWhiteSpace(dto.WaiterName) ? "Personel" : dto.WaiterName,
                     Status = "Hazırlanıyor",
