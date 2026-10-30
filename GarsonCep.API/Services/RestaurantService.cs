@@ -61,6 +61,20 @@ namespace GarsonCep.API.Services
             return await _context.Products.AsNoTracking().ToListAsync();
         }
 
+        // --- Ürün Güncelleme Metodu (Admin Paneli İçin) ---
+        public async Task<bool> UpdateProductAsync(int productId, ProductUpdateDto dto)
+        {
+            var product = await _context.Products.FindAsync(productId);
+            if (product == null) return false;
+
+            product.Name = dto.Name;
+            product.Price = dto.Price;
+            product.Category = dto.Category;
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
         public async Task<object?> GetTableDetailsAsync(int tableId)
         {
             var table = await _context.Tables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tableId);
@@ -116,7 +130,7 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // --- Mutfak ve Teslimat İçin Ürün Bazlı Tiklenebilir Gruplama ---
+        // --- Mutfak و Teslimat İçin Ürün Bazlı Tiklenebilir Gruplama ---
         public async Task<IEnumerable<object>> GetKitchenOrdersAsync()
         {
             var orders = await _context.Orders

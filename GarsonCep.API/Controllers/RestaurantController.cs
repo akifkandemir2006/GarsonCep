@@ -58,6 +58,16 @@ namespace GarsonCep.API.Controllers
             return Ok(menu);
         }
 
+        // --- Ürün Güncelleme Endpoint'i (Admin Paneli İçin) ---
+        [HttpPut("update-product/{id}")]
+        public async Task<IActionResult> UpdateProduct(int id, [FromBody] ProductUpdateDto dto)
+        {
+            var success = await _restaurantService.UpdateProductAsync(id, dto);
+            if (!success) return NotFound(new { message = "Ürün bulunamadı." });
+
+            return Ok(new { success = true, message = "Ürün başarıyla güncellendi." });
+        }
+
         [HttpGet("table-details/{tableId}")]
         public async Task<IActionResult> GetTableDetails(int tableId)
         {
@@ -171,4 +181,5 @@ namespace GarsonCep.API.Controllers
     public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
     public class TableCreateDto { public string TableNumber { get; set; } = string.Empty; }
+    public class ProductUpdateDto { public string Name { get; set; } = string.Empty; public decimal Price { get; set; } public string Category { get; set; } = string.Empty; }
 }
