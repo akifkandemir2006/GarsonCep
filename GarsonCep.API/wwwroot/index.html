@@ -1,11 +1,17 @@
 ﻿<!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GarsonCep - Restoran Yönetim Sistemi</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+                // Tailwind dark mode yapılandırması (class stratejisi)
+                tailwind.config = {
+                    darkMode: 'class',
+                }
+    </script>
     <!-- Microsoft SignalR CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
     <style>
@@ -39,25 +45,18 @@
         }
     </style>
 </head>
-<body class="bg-gray-100 h-screen flex overflow-hidden font-sans">
-
-    <!-- Admin Paneline Dön Butonu (Sadece Adminler İçin Sağ Üstte Sabit...) -->
-    <div id="adminPanelBtnContainer" class="hidden fixed top-4 right-6 z-50">
-        <button onclick="goToAdminPanel()" class="bg-gray-900 hover:bg-black text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl transition flex items-center gap-2 border border-gray-700">
-            <span>⚙️</span> Admin Paneline Dön
-        </button>
-    </div>
+<body class="bg-gray-100 dark:bg-gray-900 h-screen flex overflow-hidden font-sans transition-colors duration-300">
 
     <!-- Sol Kenar Çubuğu (Sidebar..) -->
-    <aside class="w-64 bg-white border-r flex flex-col justify-between shadow-sm">
+    <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col justify-between shadow-sm transition-colors duration-300">
         <div>
-            <div class="p-6 border-b flex items-center space-x-3">
+            <div class="p-6 border-b dark:border-gray-700 flex items-center space-x-3">
                 <div class="bg-orange-500 text-white font-bold text-xl w-10 h-10 rounded-xl flex items-center justify-center shadow">
                     R
                 </div>
                 <div>
-                    <h1 class="text-base font-bold text-gray-800 leading-tight">GarsonCep</h1>
-                    <span id="garsonInfo" class="text-xs text-gray-500 font-medium">Personel: Yükleniyor...</span>
+                    <h1 class="text-base font-bold text-gray-800 dark:text-white leading-tight">GarsonCep</h1>
+                    <span id="garsonInfo" class="text-xs text-gray-500 dark:text-gray-400 font-medium">Personel: Yükleniyor...</span>
                 </div>
             </div>
 
@@ -66,19 +65,19 @@
                     <span>🪑</span>
                     <span>Masalar</span>
                 </button>
-                <button onclick="switchTab('kitchen')" id="btn-kitchen" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">
+                <button onclick="switchTab('kitchen')" id="btn-kitchen" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                     <span>🍳</span>
                     <span>Mutfak</span>
                 </button>
-                <button onclick="switchTab('deliveries')" id="btn-deliveries" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">
+                <button onclick="switchTab('deliveries')" id="btn-deliveries" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                     <span>🛎️</span>
                     <span>Teslim Edilecekler</span>
                 </button>
             </nav>
         </div>
 
-        <div class="p-4 border-t">
-            <button onclick="logout()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium py-2.5 rounded-xl text-sm transition flex items-center justify-center space-x-2">
+        <div class="p-4 border-t dark:border-gray-700">
+            <button onclick="logout()" class="w-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-medium py-2.5 rounded-xl text-sm transition flex items-center justify-center space-x-2">
                 <span>🚪</span>
                 <span>Çıkış Yap</span>
             </button>
@@ -87,14 +86,31 @@
 
     <!-- Sağ Ana İçerik Alanı -->
     <main class="flex-1 flex flex-col h-screen overflow-hidden">
-        <header class="bg-white shadow-sm px-8 py-4 flex items-center justify-between border-b">
+        <header class="bg-white dark:bg-gray-800 shadow-sm px-8 py-4 flex items-center justify-between border-b dark:border-gray-700 transition-colors duration-300">
             <div class="flex items-center space-x-4">
-                <h2 id="pageTitle" class="text-xl font-bold text-gray-800">Masa Yönetimi</h2>
+                <h2 id="pageTitle" class="text-xl font-bold text-gray-800 dark:text-white">Masa Yönetimi</h2>
                 <span id="connectionStatus" class="hidden text-xs bg-emerald-100 text-emerald-600 px-2.5 py-1 rounded-lg font-semibold">Canlı Bağlı</span>
             </div>
-            <button onclick="refreshActiveView()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm flex items-center space-x-1">
-                <span>🔄</span> <span>Yenile</span>
-            </button>
+
+            <div class="flex items-center space-x-3">
+                <!-- Admin Paneline Dön Butonu (Sadece Adminler İçin Sağ Üstte Header İçinde) -->
+                <div id="adminPanelBtnContainer" class="hidden">
+                    <button onclick="goToAdminPanel()" class="bg-gray-900 dark:bg-gray-700 hover:bg-black dark:hover:bg-gray-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition flex items-center gap-1.5 border border-gray-700 dark:border-gray-600">
+                        <span>⚙️</span> <span class="hidden sm:inline">Admin Paneli</span>
+                    </button>
+                </div>
+
+                <!-- Dark Mode Toggle Butonu -->
+                <button onclick="toggleDarkMode()" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 shadow-sm">
+                    <span id="themeIcon">🌙</span>
+                    <span id="themeText" class="hidden sm:inline">Koyu Mod</span>
+                </button>
+
+                <!-- Yenile Butonu -->
+                <button onclick="refreshActiveView()" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3.5 py-2 rounded-xl text-sm font-medium transition shadow-sm flex items-center space-x-1">
+                    <span>🔄</span> <span class="hidden sm:inline">Yenile</span>
+                </button>
+            </div>
         </header>
 
         <div class="flex-1 p-8 overflow-y-auto">
@@ -114,22 +130,22 @@
 
     <!-- Adisyon Detay Modalı -->
     <div id="orderDetailModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div class="p-6 border-b flex justify-between items-center bg-gray-50">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] transition-colors duration-300">
+            <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-700/50">
                 <div>
-                    <h3 id="modalTableTitle" class="text-xl font-bold text-gray-800">Masa Adisyonu</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Bu masaya ait aktif sipariş ve ürün detayları</p>
+                    <h3 id="modalTableTitle" class="text-xl font-bold text-gray-800 dark:text-white">Masa Adisyonu</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Bu masaya ait aktif sipariş ve ürün detayları</p>
                 </div>
-                <button onclick="closeModal()" class="w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center text-gray-700 font-bold transition">✕</button>
+                <button onclick="closeModal()" class="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 flex items-center justify-center text-gray-700 dark:text-gray-200 font-bold transition">✕</button>
             </div>
             <div id="modalOrderContent" class="p-6 overflow-y-auto space-y-4 flex-1"></div>
 
             <!-- Parçalı Ödeme ve Hesap Kapama Alanı -->
-            <div class="px-6 py-3 bg-gray-50 border-t space-y-3">
-                <h4 class="font-bold text-gray-700 text-xs uppercase tracking-wider">💳 Hızlı / Parçalı Ödeme</h4>
+            <div class="px-6 py-3 bg-gray-50 dark:bg-gray-700/40 border-t dark:border-gray-700 space-y-3">
+                <h4 class="font-bold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider">💳 Hızlı / Parçalı Ödeme</h4>
                 <div class="flex space-x-2">
-                    <input type="number" id="partialAmountInput" step="0.5" placeholder="Tutar (₺)" class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white">
-                    <select id="paymentTypeSelect" class="border rounded-xl px-3 py-2 text-sm bg-white font-medium text-gray-700">
+                    <input type="number" id="partialAmountInput" step="0.5" placeholder="Tutar (₺)" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                    <select id="paymentTypeSelect" class="border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 font-medium text-gray-700 dark:text-gray-200">
                         <option value="Nakit">Nakit</option>
                         <option value="Kredi Kartı">Kredi Kartı</option>
                         <option value="Yemek Kartı">Yemek Kartı</option>
@@ -140,13 +156,13 @@
                 </div>
             </div>
 
-            <div class="p-4 sm:p-6 border-t bg-gray-50 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="p-4 sm:p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div>
-                    <span class="text-xs text-gray-500 block">Toplam Tutar</span>
-                    <span id="modalTotalAmount" class="text-xl font-bold text-orange-600 whitespace-nowrap">0.00 ₺</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400 block">Toplam Tutar</span>
+                    <span id="modalTotalAmount" class="text-xl font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">0.00 ₺</span>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap justify-end">
-                    <button id="modalActionBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2.5 rounded-xl text-xs font-semibold transition">
+                    <button id="modalActionBtn" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3 py-2.5 rounded-xl text-xs font-semibold transition">
                         + Ürün Ekle
                     </button>
                     <button onclick="openMoveTableModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
@@ -165,16 +181,16 @@
 
     <!-- Masa Taşıma / Birleştirme Seçim Modalı -->
     <div id="transferModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
-            <div class="flex justify-between items-center border-b pb-3 mb-4">
-                <h3 id="transferModalTitle" class="text-lg font-bold text-gray-800">Masa İşlemi</h3>
-                <button onclick="closeTransferModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+        <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6 transition-colors duration-300">
+            <div class="flex justify-between items-center border-b dark:border-gray-700 pb-3 mb-4">
+                <h3 id="transferModalTitle" class="text-lg font-bold text-gray-800 dark:text-white">Masa İşlemi</h3>
+                <button onclick="closeTransferModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold">✕</button>
             </div>
             <div class="space-y-4 mb-6">
-                <p id="transferModalDesc" class="text-xs text-gray-500">Lütfen işlem yapmak istediğiniz hedef masayı seçin:</p>
+                <p id="transferModalDesc" class="text-xs text-gray-500 dark:text-gray-400">Lütfen işlem yapmak istediğiniz hedef masayı seçin:</p>
                 <div id="targetTablesList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
             </div>
-            <button onclick="closeTransferModal()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-semibold text-sm transition">
+            <button onclick="closeTransferModal()" class="w-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm transition">
                 Vazgeç
             </button>
         </div>
@@ -182,22 +198,22 @@
 
     <!-- Sipariş İptal Nedeni Modalı -->
     <div id="cancelReasonModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
-            <div class="flex justify-between items-center border-b pb-3 mb-4">
-                <h3 class="text-lg font-bold text-gray-800">Sipariş İptal Nedeni</h3>
-                <button onclick="closeCancelReasonModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+        <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6 transition-colors duration-300">
+            <div class="flex justify-between items-center border-b dark:border-gray-700 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-gray-800 dark:text-white">Sipariş İptal Nedeni</h3>
+                <button onclick="closeCancelReasonModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold">✕</button>
             </div>
             <div class="space-y-3 mb-6">
-                <p class="text-xs text-gray-500">Lütfen bu siparişin neden iptal edildiğini seçin veya yazın:</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Lütfen bu siparişin neden iptal edildiğini seçin veya yazın:</p>
                 <div class="space-y-2">
-                    <button onclick="selectCancelReason('Müşteri vazgeçti')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Müşteri vazgeçti</button>
-                    <button onclick="selectCancelReason('Yanlış ürün girildi')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Yanlış ürün girildi</button>
-                    <button onclick="selectCancelReason('Mutfak hazırlayamıyor')" class="cancel-reason-option w-full text-left bg-gray-50 hover:bg-rose-50 hover:text-rose-600 border p-2.5 rounded-xl text-xs font-semibold transition">Mutfak hazırlayamıyor</button>
+                    <button onclick="selectCancelReason('Müşteri vazgeçti')" class="cancel-reason-option w-full text-left bg-gray-50 dark:bg-gray-700/50 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border dark:border-gray-600 p-2.5 rounded-xl text-xs font-semibold transition text-gray-700 dark:text-gray-200">Müşteri vazgeçti</button>
+                    <button onclick="selectCancelReason('Yanlış ürün girildi')" class="cancel-reason-option w-full text-left bg-gray-50 dark:bg-gray-700/50 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border dark:border-gray-600 p-2.5 rounded-xl text-xs font-semibold transition text-gray-700 dark:text-gray-200">Yanlış ürün girildi</button>
+                    <button onclick="selectCancelReason('Mutfak hazırlayamıyor')" class="cancel-reason-option w-full text-left bg-gray-50 dark:bg-gray-700/50 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border dark:border-gray-600 p-2.5 rounded-xl text-xs font-semibold transition text-gray-700 dark:text-gray-200">Mutfak hazırlayamıyor</button>
                 </div>
-                <input type="text" id="customCancelReason" placeholder="Diğer / Özel neden yazın..." class="w-full bg-gray-50 border rounded-xl px-3 py-2 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-rose-500 mt-2">
+                <input type="text" id="customCancelReason" placeholder="Diğer / Özel neden yazın..." class="w-full bg-gray-50 dark:bg-gray-700 border dark:border-gray-600 rounded-xl px-3 py-2 text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-rose-500 mt-2">
             </div>
             <div class="flex space-x-2">
-                <button onclick="closeCancelReasonModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-semibold text-xs transition">Vazgeç</button>
+                <button onclick="closeCancelReasonModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-xs transition">Vazgeç</button>
                 <button onclick="confirmCancelOrder()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl font-semibold text-xs transition shadow-sm">İptali Onayla</button>
             </div>
         </div>
@@ -205,27 +221,27 @@
 
     <!-- Ödeme ve Fiş Seçim Modalı -->
     <div id="paymentModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6">
-            <div class="flex justify-between items-center border-b pb-4 mb-4">
-                <h3 class="text-lg font-bold text-gray-800">Ödeme ve Adisyon Fişi</h3>
-                <button onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6 transition-colors duration-300">
+            <div class="flex justify-between items-center border-b dark:border-gray-700 pb-4 mb-4">
+                <h3 class="text-lg font-bold text-gray-800 dark:text-white">Ödeme ve Adisyon Fişi</h3>
+                <button onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold">✕</button>
             </div>
             <div class="space-y-4 mb-6">
                 <div>
-                    <span class="text-xs text-gray-500 block">Ödenecek Toplam Tutar</span>
-                    <span id="paymentModalTotal" class="text-2xl font-bold text-orange-600 whitespace-nowrap">0.00 ₺</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400 block">Ödenecek Toplam Tutar</span>
+                    <span id="paymentModalTotal" class="text-2xl font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">0.00 ₺</span>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-2">Ödeme Yöntemi Seçin</label>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">Ödeme Yöntemi Seçin</label>
                     <div class="grid grid-cols-3 gap-3">
-                        <button onclick="selectPaymentMethod('Nakit', this)" class="payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition">💵 Nakit</button>
-                        <button onclick="selectPaymentMethod('Kredi Kartı', this)" class="payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300">💳 Kredi Kartı</button>
-                        <button onclick="selectPaymentMethod('Multinet/Sodexo', this)" class="payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300">🎫 Yemek Kartı</button>
+                        <button onclick="selectPaymentMethod('Nakit', this)" class="payment-btn border-2 border-orange-500 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 font-semibold py-3 rounded-xl text-sm transition">💵 Nakit</button>
+                        <button onclick="selectPaymentMethod('Kredi Kartı', this)" class="payment-btn border-2 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300 dark:hover:border-gray-600">💳 Kredi Kartı</button>
+                        <button onclick="selectPaymentMethod('Multinet/Sodexo', this)" class="payment-btn border-2 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300 dark:hover:border-gray-600">🎫 Yemek Kartı</button>
                     </div>
                 </div>
             </div>
             <div class="flex space-x-3">
-                <button onclick="printReceipt()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-semibold text-sm transition flex items-center justify-center space-x-1">
+                <button onclick="printReceipt()" class="flex-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-3 rounded-xl font-semibold text-sm transition flex items-center justify-center space-x-1">
                     <span>🖨️</span> <span>Fiş Yazdır</span>
                 </button>
                 <button onclick="confirmCloseAccount()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm transition shadow-sm flex items-center justify-center space-x-1">
@@ -271,6 +287,9 @@
                 let chosenCancelReason = 'Müşteri vazgeçti';
 
                 document.addEventListener("DOMContentLoaded", () => {
+                    const savedTheme = localStorage.getItem('theme') || 'light';
+                    applyTheme(savedTheme);
+
                     const loggedInGarson = localStorage.getItem('garsonName') || 'Personel';
                     document.getElementById('garsonInfo').innerText = `Personel: ${loggedInGarson}`;
 
@@ -285,6 +304,32 @@
                     fetchTables();
                     initSignalR();
                 });
+
+                function toggleDarkMode() {
+                    const currentTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+                    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+                    localStorage.setItem('theme', newTheme);
+                    applyTheme(newTheme);
+                }
+
+                function applyTheme(theme) {
+                    const htmlEl = document.documentElement;
+                    const iconEl = document.getElementById('themeIcon');
+                    const textEl = document.getElementById('themeText');
+
+                    if (theme === 'dark') {
+                        htmlEl.classList.remove('light');
+                        htmlEl.classList.add('dark');
+                        if (iconEl) iconEl.innerText = '☀️';
+                        if (textEl) textEl.innerText = 'Açık Mod';
+                    } else {
+                        htmlEl.classList.remove('dark');
+                        htmlEl.classList.add('light');
+                        if (iconEl) iconEl.innerText = '🌙';
+                        if (textEl) textEl.innerText = 'Koyu Mod';
+                    }
+                }
 
                 function goToAdminPanel() {
                     window.location.href = 'admin.html';
@@ -322,7 +367,7 @@
                             btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
                             view.classList.remove('hidden');
                         } else {
-                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition";
+                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
                             view.classList.add('hidden');
                         }
                     });
@@ -406,7 +451,6 @@
                     });
                 }
 
-                // --- Mutfak Paneli (Ürün Bazlı Tiklenebilir ve Altında Toplu Hazırla Butonlu) ---
                 async function fetchKitchenOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
@@ -429,11 +473,11 @@
                             const allOrderIds = items.map(i => i.orderId || i.OrderId);
 
                             const card = document.createElement('div');
-                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-orange-500";
+                            card.className = "bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-orange-500 transition-colors duration-300";
 
                             let itemsHtml = items.map(item => `
-                                <div class="flex justify-between items-center py-2 border-b border-gray-100 last:border-none">
-                                    <span class="text-gray-700 font-medium">• ${item.description || item.Description}</span>
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-700 last:border-none">
+                                    <span class="text-gray-700 dark:text-gray-200 font-medium">• ${item.description || item.Description}</span>
                                     <button onclick="updateSingleOrderStatus(${item.orderId || item.OrderId}, 'Hazır')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1 rounded-lg text-xs font-semibold transition shadow-sm whitespace-nowrap">
                                         Hazırla ✓
                                     </button>
@@ -441,16 +485,16 @@
                             `).join('');
 
                             card.innerHTML = `
-                                <div class="flex justify-between items-center border-b pb-3">
-                                    <span class="font-bold text-gray-800 text-base">${tableNo}</span>
-                                    <span class="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full font-semibold">Hazırlanıyor</span>
+                                <div class="flex justify-between items-center border-b dark:border-gray-700 pb-3">
+                                    <span class="font-bold text-gray-800 dark:text-white text-base">${tableNo}</span>
+                                    <span class="text-xs bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 px-3 py-1 rounded-full font-semibold">Hazırlanıyor</span>
                                 </div>
-                                <div class="text-sm bg-gray-50 p-3 rounded-xl border space-y-1">
+                                <div class="text-sm bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl border dark:border-gray-600 space-y-1">
                                     ${itemsHtml}
                                 </div>
                                 <div class="pt-2 flex flex-col space-y-2">
-                                    <div class="text-xs text-gray-500">
-                                        Garson: <strong>${waiter}</strong>
+                                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                                        Garson: <strong class="text-gray-700 dark:text-gray-200">${waiter}</strong>
                                     </div>
                                     <button onclick='updateTableKitchenStatus(${JSON.stringify(allOrderIds)}, "Hazır")' class="w-full bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center space-x-1">
                                         <span>✓</span> <span>Karttaki Tüm Ürünleri Hazırla</span>
@@ -464,7 +508,6 @@
                     }
                 }
 
-                // --- Teslim Edilecekler Paneli (Ürün Bazlı Tiklenebilir ve Altında Toplu Teslim Et Butonlu) ---
                 async function fetchDeliveryOrders() {
                     try {
                         let res = await fetch('/api/Restaurant/kitchen-orders');
@@ -487,11 +530,11 @@
                             const allOrderIds = items.map(i => i.orderId || i.OrderId);
 
                             const card = document.createElement('div');
-                            card.className = "bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500";
+                            card.className = "bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 border-l-4 border-l-emerald-500 transition-colors duration-300";
 
                             let itemsHtml = items.map(item => `
-                                <div class="flex justify-between items-center py-2 border-b border-gray-100 last:border-none">
-                                    <span class="text-gray-700 font-medium">• ${item.description || item.Description}</span>
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-700 last:border-none">
+                                    <span class="text-gray-700 dark:text-gray-200 font-medium">• ${item.description || item.Description}</span>
                                     <button onclick="updateSingleOrderStatus(${item.orderId || item.OrderId}, 'Teslim Edildi')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg text-xs font-semibold transition shadow-sm whitespace-nowrap">
                                         Teslim Et ➔
                                     </button>
@@ -499,16 +542,16 @@
                             `).join('');
 
                             card.innerHTML = `
-                                <div class="flex justify-between items-center border-b pb-3">
-                                    <span class="font-bold text-gray-800 text-base">${tableNo}</span>
-                                    <span class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full font-semibold">Hazır 🚀</span>
+                                <div class="flex justify-between items-center border-b dark:border-gray-700 pb-3">
+                                    <span class="font-bold text-gray-800 dark:text-white text-base">${tableNo}</span>
+                                    <span class="text-xs bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full font-semibold">Hazır 🚀</span>
                                 </div>
-                                <div class="text-sm bg-gray-50 p-3 rounded-xl border space-y-1">
+                                <div class="text-sm bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl border dark:border-gray-600 space-y-1">
                                     ${itemsHtml}
                                 </div>
                                 <div class="pt-2 flex flex-col space-y-2">
-                                    <div class="text-xs text-gray-500">
-                                        Garson: <strong>${waiter}</strong>
+                                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                                        Garson: <strong class="text-gray-700 dark:text-gray-200">${waiter}</strong>
                                     </div>
                                     <button onclick='updateTableKitchenStatus(${JSON.stringify(allOrderIds)}, "Teslim Edildi")' class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center space-x-1">
                                         <span>➔</span> <span>Karttaki Tüm Ürünleri Teslim Et</span>
@@ -522,7 +565,6 @@
                     }
                 }
 
-                // --- Tekil Ürün Durum Güncelleme (Tikleme Fonksiyonu) ---
                 async function updateSingleOrderStatus(orderId, newStatus) {
                     try {
                         let res = await fetch(`/api/Restaurant/update-order-status/${orderId}`, {
@@ -538,7 +580,6 @@
                     }
                 }
 
-                // --- Toplu Durum Güncelleme (Kart Altı Toplu Buton Fonksiyonu) ---
                 async function updateTableKitchenStatus(orderIds, newStatus) {
                     try {
                         for (const orderId of orderIds) {
@@ -589,7 +630,7 @@
                         currentTableOrdersCache = tableOrders;
 
                         if (tableOrders.length === 0) {
-                            contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500">Aktif sipariş bulunmuyor.</div>`;
+                            contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500 dark:text-gray-400">Aktif sipariş bulunmuyor.</div>`;
                             return;
                         }
 
@@ -604,20 +645,20 @@
                             const totalAmt = order.totalAmount || order.TotalAmount || 0;
 
                             const orderCard = document.createElement('div');
-                            orderCard.className = "bg-white border rounded-2xl p-4 flex flex-col justify-between space-y-2 text-xs shadow-sm";
+                            orderCard.className = "bg-white dark:bg-gray-700/50 border dark:border-gray-600 rounded-2xl p-4 flex flex-col justify-between space-y-2 text-xs shadow-sm";
                             orderCard.innerHTML = `
-                                <div class="flex justify-between items-center text-gray-500">
-                                    <span class="font-semibold bg-orange-50 text-orange-600 px-2.5 py-1 rounded-lg">${orderStatus}</span>
+                                <div class="flex justify-between items-center text-gray-500 dark:text-gray-400">
+                                    <span class="font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-lg">${orderStatus}</span>
                                     <span>${timeStr}</span>
                                 </div>
-                                <div class="font-medium text-gray-700 bg-gray-50 p-2.5 rounded-xl border leading-relaxed">
+                                <div class="font-medium text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-700 p-2.5 rounded-xl border dark:border-gray-600 leading-relaxed">
                                     ${itemsDesc}
                                 </div>
-                                <div class="flex justify-between items-center pt-1 text-gray-500">
-                                    <span>Garson: <strong class="text-gray-800">${waiter}</strong></span>
+                                <div class="flex justify-between items-center pt-1 text-gray-500 dark:text-gray-400">
+                                    <span>Garson: <strong class="text-gray-800 dark:text-white">${waiter}</strong></span>
                                     <div class="flex items-center space-x-2">
-                                        <span class="font-bold text-orange-600 whitespace-nowrap">${totalAmt.toFixed(2)} ₺</span>
-                                        <button onclick="openCancelReasonModal(${orderId})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1 rounded-lg font-semibold transition">İptal Et</button>
+                                        <span class="font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">${totalAmt.toFixed(2)} ₺</span>
+                                        <button onclick="openCancelReasonModal(${orderId})" class="bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 px-2.5 py-1 rounded-lg font-semibold transition">İptal Et</button>
                                     </div>
                                 </div>
                             `;
@@ -711,8 +752,8 @@
                         const tId = t.id || t.Id;
                         const tNum = t.tableNumber || t.TableNumber || 'Masa';
                         const btn = document.createElement('button');
-                        btn.className = "w-full text-left bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
-                        btn.innerHTML = `<span>${tNum}</span> <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">Boş</span>`;
+                        btn.className = "w-full text-left bg-gray-50 dark:bg-gray-700/50 hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-orange-600 dark:hover:text-orange-400 border dark:border-gray-600 p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center text-gray-700 dark:text-gray-200";
+                        btn.innerHTML = `<span>${tNum}</span> <span class="text-xs bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded">Boş</span>`;
                         btn.onclick = () => executeMoveTable(tableId, tId);
                         container.appendChild(btn);
                     });
@@ -749,8 +790,8 @@
                         const tTotal = t.currentTotal !== undefined ? t.currentTotal : (t.CurrentTotal || 0);
 
                         const btn = document.createElement('button');
-                        btn.className = "w-full text-left bg-gray-50 hover:bg-purple-50 hover:text-purple-600 border p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center";
-                        btn.innerHTML = `<span>${tNum} (<span class="whitespace-nowrap">${tTotal.toFixed(2)} ₺</span>)</span> <span class="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded">Dolu</span>`;
+                        btn.className = "w-full text-left bg-gray-50 dark:bg-gray-700/50 hover:bg-purple-50 dark:hover:bg-purple-950/40 hover:text-purple-600 dark:hover:text-purple-400 border dark:border-gray-600 p-3 rounded-xl font-semibold text-sm transition flex justify-between items-center text-gray-700 dark:text-gray-200";
+                        btn.innerHTML = `<span>${tNum} (<span class="whitespace-nowrap">${tTotal.toFixed(2)} ₺</span>)</span> <span class="text-xs bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 px-2 py-0.5 rounded">Dolu</span>`;
                         btn.onclick = () => executeMergeTable(tableId, tId);
                         container.appendChild(btn);
                     });
@@ -863,9 +904,9 @@
                 function selectPaymentMethod(method, btnElement) {
                     selectedPaymentMethod = method;
                     document.querySelectorAll('.payment-btn').forEach(btn => {
-                        btn.className = "payment-btn border-2 border-gray-200 text-gray-700 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300";
+                        btn.className = "payment-btn border-2 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-3 rounded-xl text-sm transition hover:border-gray-300 dark:hover:border-gray-600";
                     });
-                    btnElement.className = "payment-btn border-2 border-orange-500 bg-orange-50 text-orange-700 font-semibold py-3 rounded-xl text-sm transition";
+                    btnElement.className = "payment-btn border-2 border-orange-500 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 font-semibold py-3 rounded-xl text-sm transition";
                 }
 
                 async function confirmCloseAccount() {
