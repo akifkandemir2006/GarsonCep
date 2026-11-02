@@ -1,24 +1,37 @@
 ﻿<!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GarsonCep - Sipariş Ekranı</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+                // Tailwind dark mode yapılandırması (class stratejisi)
+                tailwind.config = {
+                    darkMode: 'class',
+                }
+    </script>
 </head>
-<body class="bg-gray-100 h-screen flex flex-col overflow-hidden font-sans">
+<body class="bg-gray-100 dark:bg-gray-900 h-screen flex flex-col overflow-hidden font-sans transition-colors duration-300">
 
     <!-- Üst Bar -->
-    <header class="bg-white shadow px-6 py-4 flex items-center justify-between border-b">
+    <header class="bg-white dark:bg-gray-800 shadow px-6 py-4 flex items-center justify-between border-b dark:border-gray-700 transition-colors duration-300">
         <div class="flex items-center space-x-3">
-            <button onclick="window.location.href='index.html'" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-xl text-sm font-medium transition shadow-sm">
+            <button onclick="window.location.href='index.html'" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 ← Masalara Dön
             </button>
-            <h1 id="tableTitle" class="text-xl font-bold text-gray-800">Masa Siparişi</h1>
+            <h1 id="tableTitle" class="text-xl font-bold text-gray-800 dark:text-white">Masa Siparişi</h1>
         </div>
-        <div class="text-sm font-semibold text-gray-600">
-            Personel: <span id="garsonNameDisplay" class="text-orange-600 font-bold">Yükleniyor...</span>
+        <div class="flex items-center space-x-4">
+            <!-- Dark Mode Toggle Butonu -->
+            <button onclick="toggleDarkMode()" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 shadow-sm">
+                <span id="themeIcon">🌙</span>
+                <span id="themeText" class="hidden sm:inline">Koyu Mod</span>
+            </button>
+            <div class="text-sm font-semibold text-gray-600 dark:text-gray-300">
+                Personel: <span id="garsonNameDisplay" class="text-orange-600 dark:text-orange-400 font-bold">Yükleniyor...</span>
+            </div>
         </div>
     </header>
 
@@ -33,9 +46,9 @@
         </section>
 
         <!-- Sağ Taraf: Sepet ve Sipariş Özeti -->
-        <aside class="w-96 bg-white border-l flex flex-col justify-between shadow-sm">
-            <div class="p-5 border-b flex items-center justify-between">
-                <h2 class="font-bold text-gray-800 text-lg">Masa Sepeti</h2>
+        <aside class="w-96 bg-white dark:bg-gray-800 border-l dark:border-gray-700 flex flex-col justify-between shadow-sm transition-colors duration-300">
+            <div class="p-5 border-b dark:border-gray-700 flex items-center justify-between">
+                <h2 class="font-bold text-gray-800 dark:text-white text-lg">Masa Sepeti</h2>
                 <button onclick="clearCart()" class="text-xs text-rose-500 hover:text-rose-700 font-medium">Temizle</button>
             </div>
 
@@ -47,10 +60,10 @@
             </div>
 
             <!-- Sepet Alt Toplam ve Onay Butonu -->
-            <div class="p-5 border-t bg-gray-50 space-y-3">
-                <div class="flex justify-between items-center text-lg font-bold text-gray-800 pt-1">
+            <div class="p-5 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80 space-y-3 transition-colors duration-300">
+                <div class="flex justify-between items-center text-lg font-bold text-gray-800 dark:text-white pt-1">
                     <span>Toplam Tutar:</span>
-                    <span id="cartTotal" class="text-orange-600">0.00 ₺</span>
+                    <span id="cartTotal" class="text-orange-600 dark:text-orange-400">0.00 ₺</span>
                 </div>
                 <button onclick="completeOrder()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3.5 rounded-2xl shadow-lg transition active:scale-95 flex items-center justify-center space-x-2">
                     <span>Siparişi Onayla ve Gönder</span>
@@ -62,12 +75,12 @@
 
     <!-- Başarı Modalı -->
     <div id="orderSuccessModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col items-center p-6 text-center">
-            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl mb-4 shadow-inner">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col items-center p-6 text-center transition-colors duration-300">
+            <div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center text-3xl mb-4 shadow-inner">
                 ✓
             </div>
-            <h3 class="text-xl font-bold text-gray-800 mb-1">Sipariş Alındı!</h3>
-            <p class="text-sm text-gray-500 mb-6">Siparişiniz başarıyla mutfağa iletildi.</p>
+            <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-1">Sipariş Alındı!</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Siparişiniz başarıyla mutfağa iletildi.</p>
             <button onclick="closeSuccessModal()" class="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-2xl font-semibold transition shadow-md shadow-orange-500/25">
                 Masalara Dön
             </button>
@@ -83,6 +96,10 @@
                 let tableNumber = '';
 
                 document.addEventListener("DOMContentLoaded", () => {
+                    // Sayfa açılırken kayıtlı temayı uygula
+                    const savedTheme = localStorage.getItem('theme') || 'light';
+                    applyTheme(savedTheme);
+
                     const urlParams = new URLSearchParams(window.location.search);
                     tableId = urlParams.get('tableId');
                     tableNumber = urlParams.get('tableNumber');
@@ -97,6 +114,34 @@
 
                     fetchProducts();
                 });
+
+                // Tema Değiştirme Fonksiyonu
+                function toggleDarkMode() {
+                    const currentTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+                    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+                    localStorage.setItem('theme', newTheme);
+                    applyTheme(newTheme);
+                }
+
+                // Temayı HTML etiketine ve buton görünümüne yansıtma
+                function applyTheme(theme) {
+                    const htmlEl = document.documentElement;
+                    const iconEl = document.getElementById('themeIcon');
+                    const textEl = document.getElementById('themeText');
+
+                    if (theme === 'dark') {
+                        htmlEl.classList.remove('light');
+                        htmlEl.classList.add('dark');
+                        if (iconEl) iconEl.innerText = '☀️';
+                        if (textEl) textEl.innerText = 'Açık Mod';
+                    } else {
+                        htmlEl.classList.remove('dark');
+                        htmlEl.classList.add('light');
+                        if (iconEl) iconEl.innerText = '🌙';
+                        if (textEl) textEl.innerText = 'Koyu Mod';
+                    }
+                }
 
                 async function fetchProducts() {
                     try {
@@ -121,7 +166,7 @@
                     container.innerHTML = '';
                     categories.forEach(cat => {
                         const btn = document.createElement('button');
-                        btn.className = `px-4 py-2.5 rounded-xl text-sm font-semibold transition shrink-0 ${cat === currentCategory ? 'bg-orange-500 text-white shadow-sm' : 'bg-white text-gray-600 border hover:bg-gray-50'}`;
+                        btn.className = `px-4 py-2.5 rounded-xl text-sm font-semibold transition shrink-0 ${cat === currentCategory ? 'bg-orange-500 text-white shadow-sm' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'}`;
                         btn.innerText = cat;
                         btn.onclick = () => { currentCategory = cat; renderCategories(categories); renderProducts(); };
                         container.appendChild(btn);
@@ -133,13 +178,13 @@
                     grid.innerHTML = '';
                     products.filter(p => p.category === currentCategory).forEach(product => {
                         const card = document.createElement('div');
-                        card.className = "bg-white p-4 rounded-2xl shadow-sm border hover:shadow-md transition cursor-pointer flex flex-col justify-between h-32 active:scale-95";
+                        card.className = "bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border dark:border-gray-700 hover:shadow-md transition cursor-pointer flex flex-col justify-between h-32 active:scale-95";
                         card.onclick = () => addToCart(product);
                         card.innerHTML = `
-                            <div><h3 class="font-bold text-gray-800 text-sm leading-snug">${product.name}</h3></div>
+                            <div><h3 class="font-bold text-gray-800 dark:text-white text-sm leading-snug">${product.name}</h3></div>
                             <div class="flex justify-between items-center mt-2">
-                                <span class="text-orange-600 font-bold text-base">${product.price.toFixed(2)} ₺</span>
-                                <span class="bg-orange-50 text-orange-600 text-xs px-2.5 py-1 rounded-lg font-semibold">+ Ekle</span>
+                                <span class="text-orange-600 dark:text-orange-400 font-bold text-base">${product.price.toFixed(2)} ₺</span>
+                                <span class="bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 text-xs px-2.5 py-1 rounded-lg font-semibold">+ Ekle</span>
                             </div>
                         `;
                         grid.appendChild(card);
@@ -190,17 +235,17 @@
                     cart.forEach(item => {
                         total += item.price * item.quantity;
                         const div = document.createElement('div');
-                        div.className = "bg-gray-50 p-3 rounded-xl border space-y-2";
+                        div.className = "bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl border dark:border-gray-700 space-y-2";
                         div.innerHTML = `
                             <div class="flex justify-between items-center">
                                 <div class="flex-1 pr-2">
-                                    <h4 class="font-semibold text-gray-800 text-sm">${item.name}</h4>
-                                    <span class="text-xs text-orange-600 font-bold">${item.price.toFixed(2)} ₺</span>
+                                    <h4 class="font-semibold text-gray-800 dark:text-white text-sm">${item.name}</h4>
+                                    <span class="text-xs text-orange-600 dark:text-orange-400 font-bold">${item.price.toFixed(2)} ₺</span>
                                 </div>
-                                <button onclick="removeFromCart(${item.uniqueId})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold px-2 py-1 bg-rose-50 rounded-lg">Sil ✕</button>
+                                <button onclick="removeFromCart(${item.uniqueId})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold px-2 py-1 bg-rose-50 dark:bg-rose-950/40 rounded-lg">Sil ✕</button>
                             </div>
                             <div>
-                                <input type="text" value="${item.note}" oninput="updateItemNote(${item.uniqueId}, this.value)" placeholder="Örn: Badem sütlü, az şekerli..." class="w-full bg-white border rounded-lg px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                <input type="text" value="${item.note}" oninput="updateItemNote(${item.uniqueId}, this.value)" placeholder="Örn: Badem sütlü, az şekerli..." class="w-full bg-white dark:bg-gray-800 border dark:border-gray-600 rounded-lg px-2.5 py-1.5 text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-orange-500">
                             </div>
                         `;
                         list.appendChild(div);
