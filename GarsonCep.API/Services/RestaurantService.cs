@@ -97,7 +97,21 @@ namespace GarsonCep.API.Services
                 })
                 .ToListAsync();
 
-            return new { table, orders };
+            var reservations = await _context.Reservations
+                .Where(r => r.TableId == tableId && r.Status == "Bekliyor")
+                .OrderBy(r => r.ReservationDate)
+                .AsNoTracking()
+                .Select(r => new
+                {
+                    id = r.Id,
+                    reservationDate = r.ReservationDate,
+                    reservationNote = r.ReservationNote,
+                    status = r.Status,
+                    createdBy = r.CreatedBy ?? "Personel"
+                })
+                .ToListAsync();
+
+            return new { table, orders, reservations };
         }
 
         public async Task<bool> CloseTableAsync(int tableId)
@@ -130,7 +144,7 @@ namespace GarsonCep.API.Services
             return true;
         }
 
-        // --- Mutfak و Teslimat İçin Ürün Bazlı Tiklenebilir Gruplama ---
+        // --- Mutfak ve Teslimat İçin Ürün Bazlı Tiklenebilir Gruplama ---
         public async Task<IEnumerable<object>> GetKitchenOrdersAsync()
         {
             var orders = await _context.Orders
@@ -340,6 +354,82 @@ namespace GarsonCep.API.Services
                 RemainingAmount = table.CurrentTotal,
                 Message = $"{paidAmount:F2} ₺ tutarında {dto.PaymentType} ödemesi alındı."
             };
+        }
+
+        // --- Rezervasyon Metotları ---
+        public async Task<(bool Success, string Message)> CreateReservationAsync(ReservationCreateDto dto)
+        {
+            if (dto == null || dto.TableId <= 0)
+                return (false, "Geçerli bir masa seçmelisiniz.");
+
+            if (dto.ReservationDate == default)
+                return (false, "Tarih ve saat bilgisi zorunludur.");
+
+            if (string.IsNullOrWhiteSpace(dto.ReservationNote))
+                return (false, "Rezervasyon notu boş olamaz.");
+
+            var minimumAllowedTime = DateTime.Now.AddHours(2);
+            if (dto.ReservationDate < minimumAllowedTime)
+                return (false, $"Rezervasyon en erken {minimumAllowedTime:dd.MM.yyyy HH:mm} (en az 2 saat sonrası) için oluşturulabilir.");
+
+            var tableExists = await _context.Tables.AnyAsync(t => t.Id == dto.TableId);
+            if (!tableExists)
+                return (false, "Seçilen masa bulunamadı.");
+
+            var windowStart = dto.ReservationDate.AddHours(-2);
+            var windowEnd = dto.ReservationDate.AddHours(2);
+
+            var hasConflict = await _context.Reservations
+                .AsNoTracking()
+                .AnyAsync(r => r.TableId == dto.TableId
+                              && r.Status == "Bekliyor"
+                              && r.ReservationDate >= windowStart
+                              && r.ReservationDate <= windowEnd);
+
+            if (hasConflict)
+                return (false, "Seçilen saat aralığında bu masa için zaten aktif bir rezervasyon bulunuyor.");
+
+            var reservation = new Reservation
+            {
+                TableId = dto.TableId,
+                ReservationDate = dto.ReservationDate,
+                ReservationNote = dto.ReservationNote.Trim(),
+                Status = "Bekliyor",
+                CreatedBy = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "Personel" : dto.CreatedBy.Trim(),
+                CreatedAt = DateTime.Now
+            };
+
+            _context.Reservations.Add(reservation);
+            await _context.SaveChangesAsync();
+
+            return (true, $"Masa {dto.ReservationDate:dd.MM.yyyy HH:mm} tarihine rezerve edildi.");
+        }
+
+        public async Task<IEnumerable<ReservationInfoDto>> GetTableReservationsAsync(int tableId)
+        {
+            return await _context.Reservations
+                .Where(r => r.TableId == tableId && r.Status == "Bekliyor")
+                .OrderBy(r => r.ReservationDate)
+                .AsNoTracking()
+                .Select(r => new ReservationInfoDto
+                {
+                    Id = r.Id,
+                    ReservationDate = r.ReservationDate,
+                    ReservationNote = r.ReservationNote,
+                    Status = r.Status,
+                    CreatedBy = r.CreatedBy
+                })
+                .ToListAsync();
+        }
+
+        public async Task<bool> UpdateReservationStatusAsync(int reservationId, string status)
+        {
+            var reservation = await _context.Reservations.FindAsync(reservationId);
+            if (reservation == null) return false;
+
+            reservation.Status = string.IsNullOrWhiteSpace(status) ? "Tamamlandı" : status.Trim();
+            await _context.SaveChangesAsync();
+            return true;
         }
     }
 }

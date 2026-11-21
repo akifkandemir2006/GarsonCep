@@ -48,7 +48,7 @@
 <body class="bg-gray-100 dark:bg-gray-900 h-screen flex overflow-hidden font-sans transition-colors duration-300">
 
     <!-- Sol Kenar Çubuğu (Sidebar..) -->
-    <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col justify-between shadow-sm transition-colors duration-300">
+    <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col justify-between shadow-sm transition-colors duration-300 shrink-0">
         <div>
             <div class="p-6 border-b dark:border-gray-700 flex items-center space-x-3">
                 <div class="bg-orange-500 text-white font-bold text-xl w-10 h-10 rounded-xl flex items-center justify-center shadow">
@@ -85,8 +85,8 @@
     </aside>
 
     <!-- Sağ Ana İçerik Alanı -->
-    <main class="flex-1 flex flex-col h-screen overflow-hidden">
-        <header class="bg-white dark:bg-gray-800 shadow-sm px-8 py-4 flex items-center justify-between border-b dark:border-gray-700 transition-colors duration-300">
+    <main class="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+        <header class="bg-white dark:bg-gray-800 shadow-sm px-8 py-4 flex items-center justify-between border-b dark:border-gray-700 transition-colors duration-300 shrink-0">
             <div class="flex items-center space-x-4">
                 <h2 id="pageTitle" class="text-xl font-bold text-gray-800 dark:text-white">Masa Yönetimi</h2>
                 <span id="connectionStatus" class="hidden text-xs bg-emerald-100 text-emerald-600 px-2.5 py-1 rounded-lg font-semibold">Canlı Bağlı</span>
@@ -115,7 +115,54 @@
 
         <div class="flex-1 p-8 overflow-y-auto">
             <section id="view-tables">
-                <div id="tableGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-5"></div>
+                <div class="flex flex-col xl:flex-row gap-6 items-start">
+                    <!-- Sol / Ana Kısım: Masa Kartları -->
+                    <div class="flex-1 w-full">
+                        <div id="tableGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+                    </div>
+
+                    <!-- Sağ Taraf: Özet ve Rezervasyon Kartları Alanı -->
+                    <aside class="w-full xl:w-80 shrink-0 space-y-4">
+                        <!-- Rezervasyon Kartı -->
+                        <div onclick="openReservationModal()" class="bg-white dark:bg-gray-800 border border-orange-200 dark:border-orange-900/60 hover:border-orange-400 dark:hover:border-orange-500 rounded-2xl p-5 shadow-sm cursor-pointer transition group">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center space-x-2.5">
+                                    <span class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center text-lg font-bold group-hover:scale-105 transition">📅</span>
+                                    <div>
+                                        <h3 class="text-base font-bold text-gray-800 dark:text-white">Rezervasyon</h3>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">Masa için rezervasyon oluştur</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs bg-orange-500 text-white px-2.5 py-1 rounded-lg font-semibold">+ Yeni</span>
+                            </div>
+                            <div class="text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/50 rounded-xl p-3 border dark:border-gray-700 space-y-1">
+                                <div class="flex justify-between">
+                                    <span>En erken süre:</span>
+                                    <strong class="text-orange-600 dark:text-orange-400">+2 Saat Sonrası</strong>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Aktif bekleyen:</span>
+                                    <strong id="activeReservationCount" class="text-gray-800 dark:text-white">0</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sağ Taraftaki Diğer Bilgi Kartı: Masa Durum Özeti -->
+                        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl p-5 shadow-sm space-y-3">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Masa Durum Özeti</h4>
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div class="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 rounded-xl p-3">
+                                    <span class="text-emerald-700 dark:text-emerald-400 block">Boş Masa</span>
+                                    <strong id="emptyTablesCount" class="text-lg font-bold text-emerald-800 dark:text-emerald-300">0</strong>
+                                </div>
+                                <div class="bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 rounded-xl p-3">
+                                    <span class="text-rose-700 dark:text-rose-400 block">Dolu Masa</span>
+                                    <strong id="occupiedTablesCount" class="text-lg font-bold text-rose-800 dark:text-rose-300">0</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
             </section>
 
             <section id="view-kitchen" class="hidden">
@@ -127,6 +174,76 @@
             </section>
         </div>
     </main>
+
+    <!-- Rezervasyon Oluşturma Modalı -->
+    <div id="reservationModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col p-6 transition-colors duration-300">
+            <div class="flex justify-between items-center border-b dark:border-gray-700 pb-4 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-white">📅 Masa Rezervasyonu</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">En erken şu andan 2 saat sonrasına rezerve edilebilir.</p>
+                </div>
+                <button onclick="closeReservationModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold">✕</button>
+            </div>
+
+            <form id="reservationForm" onsubmit="submitReservation(event)" class="space-y-4">
+                <div>
+                    <label for="reservationTableSelect" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Masa Seçin <span class="text-rose-500">*</span>
+                    </label>
+                    <select id="reservationTableSelect" required class="w-full border dark:border-gray-600 rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <option value="">Masa seçiniz...</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="reservationDateTimeInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Tarih ve Saat <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="datetime-local" id="reservationDateTimeInput" required class="w-full border dark:border-gray-600 rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <p id="minReservationHint" class="text-[11px] text-amber-600 dark:text-amber-400 mt-1"></p>
+                </div>
+
+                <div>
+                    <label for="reservationNoteInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                        Rezervasyon Notu (Kişi Sayısı / Müşteri Notları) <span class="text-rose-500">*</span>
+                    </label>
+                    <textarea id="reservationNoteInput" rows="3" required maxlength="500" placeholder="Örn: 4 kişi, pencere kenarı isteniyor, Ahmet Bey..." class="w-full border dark:border-gray-600 rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+                </div>
+
+                <div class="flex space-x-3 pt-2">
+                    <button type="button" onclick="closeReservationModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm transition">
+                        Vazgeç
+                    </button>
+                    <button type="submit" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
+                        Rezervasyonu Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Boş / Rezerveli Masa İşlem Modalı -->
+    <div id="emptyTableModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] transition-colors duration-300">
+            <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-700/50">
+                <div>
+                    <h3 id="emptyModalTitle" class="text-xl font-bold text-gray-800 dark:text-white">Masa İşlemleri</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Sipariş açma ve rezervasyon bilgileri</p>
+                </div>
+                <button onclick="closeEmptyTableModal()" class="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 flex items-center justify-center text-gray-700 dark:text-gray-200 font-bold transition">✕</button>
+            </div>
+            <div id="emptyModalContent" class="p-6 overflow-y-auto space-y-4 flex-1"></div>
+            <div class="p-5 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 flex justify-end space-x-2">
+                <button onclick="closeEmptyTableModal()" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-2.5 rounded-xl text-xs font-semibold transition">
+                    Kapat
+                </button>
+                <button id="emptyModalStartOrderBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
+                    + Sipariş Aç
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Adisyon Detay Modalı -->
     <div id="orderDetailModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -285,6 +402,7 @@
                 let currentTableOrdersCache = [];
                 let selectedOrderIdForCancel = null;
                 let chosenCancelReason = 'Müşteri vazgeçti';
+                let allTablesCache = [];
 
                 document.addEventListener("DOMContentLoaded", () => {
                     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -401,7 +519,9 @@
                         let response = await fetch('/api/Restaurant/tables');
                         if (!response.ok) throw new Error("Masalar yüklenemedi.");
                         let data = await response.json();
-                        renderTables(data);
+                        allTablesCache = Array.isArray(data) ? data : [];
+                        renderTables(allTablesCache);
+                        updateSummaryCards(allTablesCache);
                     } catch (error) {
                         console.error("Masa çekme hatası:", error);
                         const grid = document.getElementById('tableGrid');
@@ -409,6 +529,22 @@
                             grid.innerHTML = `<div class="col-span-full text-center text-rose-500 py-10">Masalar yüklenirken hata oluştu!</div>`;
                         }
                     }
+                }
+
+                function updateSummaryCards(tables) {
+                    let emptyCount = 0;
+                    let occupiedCount = 0;
+
+                    tables.forEach(t => {
+                        const status = (t.status || t.Status || 'Boş').trim().toLowerCase();
+                        if (status === 'dolu' || status === 'occupied') occupiedCount++;
+                        else emptyCount++;
+                    });
+
+                    const emptyEl = document.getElementById('emptyTablesCount');
+                    const occEl = document.getElementById('occupiedTablesCount');
+                    if (emptyEl) emptyEl.innerText = emptyCount;
+                    if (occEl) occEl.innerText = occupiedCount;
                 }
 
                 function renderTables(tables) {
@@ -434,7 +570,7 @@
                         card.className = `${statusBg} text-white p-5 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between h-36 hover:opacity-95 transition transform active:scale-95`;
                         card.onclick = async () => {
                             if (isOccupied) await openTableDetails(table);
-                            else window.location.href = `order.html?tableId=${tableId}&tableNumber=${encodeURIComponent(tableNumber)}`;
+                            else await openEmptyTableModal(table);
                         };
 
                         card.innerHTML = `
@@ -450,6 +586,160 @@
                         grid.appendChild(card);
                     });
                 }
+
+                // --- Rezervasyon İşlemleri ---
+                function getMinReservationDateTime() {
+                    const minDate = new Date(Date.now() + 2 * 60 * 60 * 1000);
+                    const pad = (n) => String(n).padStart(2, '0');
+                    const value = `${minDate.getFullYear()}-${pad(minDate.getMonth() + 1)}-${pad(minDate.getDate())}T${pad(minDate.getHours())}:${pad(minDate.getMinutes())}`;
+                    return { minDate, value };
+                }
+
+                function openReservationModal() {
+                    const select = document.getElementById('reservationTableSelect');
+                    select.innerHTML = `<option value="">Masa seçiniz...</option>`;
+
+                    allTablesCache.forEach(t => {
+                        const tId = t.id || t.Id;
+                        const tNum = t.tableNumber || t.TableNumber || 'Masa';
+                        const opt = document.createElement('option');
+                        opt.value = tId;
+                        opt.textContent = tNum;
+                        select.appendChild(opt);
+                    });
+
+                    const { minDate, value } = getMinReservationDateTime();
+                    const dtInput = document.getElementById('reservationDateTimeInput');
+                    dtInput.min = value;
+                    dtInput.value = value;
+
+                    document.getElementById('minReservationHint').innerText =
+                        `En erken: ${minDate.toLocaleDateString('tr-TR')} ${minDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+
+                    document.getElementById('reservationNoteInput').value = '';
+                    document.getElementById('reservationModal').classList.remove('hidden');
+                }
+
+                function closeReservationModal() {
+                    document.getElementById('reservationModal').classList.add('hidden');
+                }
+
+                async function submitReservation(event) {
+                    event.preventDefault();
+
+                    const tableId = parseInt(document.getElementById('reservationTableSelect').value, 10);
+                    const dateTimeStr = document.getElementById('reservationDateTimeInput').value;
+                    const note = document.getElementById('reservationNoteInput').value.trim();
+
+                    if (!tableId || !dateTimeStr || !note) {
+                        alert("Masa, tarih/saat ve rezervasyon notu zorunludur.");
+                        return;
+                    }
+
+                    const selectedDate = new Date(dateTimeStr);
+                    const { minDate } = getMinReservationDateTime();
+
+                    if (isNaN(selectedDate.getTime()) || selectedDate < minDate) {
+                        alert("Rezervasyon en erken şu andan 2 saat sonrası için oluşturulabilir.");
+                        return;
+                    }
+
+                    const createdBy = localStorage.getItem('garsonName') || localStorage.getItem('userRole') || 'Personel';
+
+                    try {
+                        const res = await fetch('/api/Restaurant/reservations', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                tableId: tableId,
+                                reservationDate: dateTimeStr,
+                                reservationNote: note,
+                                createdBy: createdBy
+                            })
+                        });
+
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            alert(data.message || "Rezervasyon oluşturuldu.");
+                            closeReservationModal();
+                            fetchTables();
+                        } else {
+                            alert(data.message || "Rezervasyon oluşturulamadı.");
+                        }
+                    } catch (err) {
+                        console.error("Rezervasyon hatası:", err);
+                        alert("Rezervasyon kaydedilirken bir hata oluştu.");
+                    }
+                }
+
+                function buildReservationsHtml(reservations) {
+                    if (!Array.isArray(reservations) || reservations.length === 0) {
+                        return '';
+                    }
+
+                    const items = reservations.map(r => {
+                        const rawDate = r.reservationDate || r.ReservationDate;
+                        const note = r.reservationNote || r.ReservationNote || '';
+                        const createdBy = r.createdBy || r.CreatedBy || 'Personel';
+                        const dt = rawDate ? new Date(rawDate) : null;
+                        const formattedDate = dt && !isNaN(dt.getTime())
+                            ? `${dt.toLocaleDateString('tr-TR')} ${dt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+                            : '-';
+
+                        return `
+                            <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3 space-y-1 text-xs">
+                                <div class="font-bold text-amber-800 dark:text-amber-300">
+                                    📅 ${formattedDate} tarih ve saatine rezerve edilmiştir.
+                                </div>
+                                <div class="text-gray-700 dark:text-gray-200">
+                                    <span class="font-semibold">Not:</span> ${note}
+                                </div>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400">
+                                    Oluşturan: ${createdBy}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="space-y-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Rezervasyon Bilgisi</h4>
+                            ${items}
+                        </div>
+                    `;
+                }
+
+                async function openEmptyTableModal(table) {
+                    const tableId = table.id || table.Id;
+                    const tableNum = table.tableNumber || table.TableNumber || 'Masa';
+
+                    document.getElementById('emptyModalTitle').innerText = `${tableNum} - Masa Bilgisi`;
+                    const content = document.getElementById('emptyModalContent');
+                    content.innerHTML = `<div class="text-center py-6 text-gray-400 text-xs">Yükleniyor...</div>`;
+
+                    document.getElementById('emptyModalStartOrderBtn').onclick = () => {
+                        window.location.href = `order.html?tableId=${tableId}&tableNumber=${encodeURIComponent(tableNum)}`;
+                    };
+
+                    document.getElementById('emptyTableModal').classList.remove('hidden');
+
+                    try {
+                        const res = await fetch(`/api/Restaurant/table-details/${tableId}`);
+                        const data = await res.json();
+                        const reservations = data.reservations || data.Reservations || [];
+
+                        const resHtml = buildReservationsHtml(reservations);
+                        content.innerHTML = resHtml || `<div class="text-center py-6 text-gray-500 dark:text-gray-400 text-xs">Bu masa şu an boş ve bekleyen rezervasyonu bulunmuyor.</div>`;
+                    } catch (err) {
+                        console.error("Masa rezervasyon bilgisi alınamadı:", err);
+                        content.innerHTML = `<div class="text-center py-6 text-gray-500 dark:text-gray-400 text-xs">Sipariş açmak için aşağıdaki butonu kullanabilirsiniz.</div>`;
+                    }
+                }
+
+                function closeEmptyTableModal() {
+                    document.getElementById('emptyTableModal').classList.add('hidden');
+                }
+                // --- Rezervasyon İşlemleri Sonu ---
 
                 async function fetchKitchenOrders() {
                     try {
@@ -621,6 +911,9 @@
                         let response = await fetch(`/api/Restaurant/table-details/${tableId}`);
                         let data = await response.json();
 
+                        const reservations = Array.isArray(data) ? [] : (data.reservations || data.Reservations || []);
+                        const reservationsHtml = buildReservationsHtml(reservations);
+
                         const rawOrders = Array.isArray(data) ? data : (data.orders || data.Orders || []);
                         const tableOrders = rawOrders.filter(o => {
                             const status = (o.status || o.Status || '').trim();
@@ -630,11 +923,14 @@
                         currentTableOrdersCache = tableOrders;
 
                         if (tableOrders.length === 0) {
-                            contentContainer.innerHTML = `<div class="text-center py-8 text-gray-500 dark:text-gray-400">Aktif sipariş bulunmuyor.</div>`;
+                            contentContainer.innerHTML = `
+                                ${reservationsHtml}
+                                <div class="text-center py-6 text-gray-500 dark:text-gray-400">Aktif sipariş bulunmuyor.</div>
+                            `;
                             return;
                         }
 
-                        contentContainer.innerHTML = '';
+                        contentContainer.innerHTML = reservationsHtml;
                         tableOrders.forEach(order => {
                             const orderId = order.id || order.Id;
                             const orderStatus = order.status || order.Status || 'Hazırlanıyor';

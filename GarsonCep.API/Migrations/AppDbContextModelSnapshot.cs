@@ -147,6 +147,43 @@ namespace GarsonCep.API.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("GarsonCep.API.Models.Reservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ReservationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReservationNote")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("TableId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableId");
+
+                    b.ToTable("Reservations");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -246,7 +283,7 @@ namespace GarsonCep.API.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 10, 29, 15, 52, 45, 704, DateTimeKind.Local).AddTicks(4084),
+                            CreatedAt = new DateTime(2026, 11, 21, 17, 12, 6, 874, DateTimeKind.Local).AddTicks(9852),
                             FullName = "Sistem Yöneticisi",
                             IsActive = true,
                             PasswordHash = "123",
@@ -289,6 +326,17 @@ namespace GarsonCep.API.Migrations
                     b.HasOne("GarsonCep.API.Models.Category", null)
                         .WithMany("Products")
                         .HasForeignKey("CategoryId");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.Reservation", b =>
+                {
+                    b.HasOne("GarsonCep.API.Models.Table", "Table")
+                        .WithMany()
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Table");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.User", b =>

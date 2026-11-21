@@ -174,6 +174,35 @@ namespace GarsonCep.API.Controllers
             return Ok(new { success = true, remainingAmount = result.RemainingAmount, message = result.Message });
         }
         // -------------------------------------
+
+        // --- Rezervasyon Endpoint'leri ---
+        [HttpPost("reservations")]
+        public async Task<IActionResult> CreateReservation([FromBody] ReservationCreateDto dto)
+        {
+            var result = await _restaurantService.CreateReservationAsync(dto);
+            if (!result.Success) return BadRequest(new { success = false, message = result.Message });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = result.Message });
+        }
+
+        [HttpGet("reservations/table/{tableId}")]
+        public async Task<IActionResult> GetTableReservations(int tableId)
+        {
+            var reservations = await _restaurantService.GetTableReservationsAsync(tableId);
+            return Ok(reservations);
+        }
+
+        [HttpPatch("reservations/{reservationId}/status")]
+        public async Task<IActionResult> UpdateReservationStatus(int reservationId, [FromBody] ReservationStatusUpdateDto dto)
+        {
+            var updated = await _restaurantService.UpdateReservationStatusAsync(reservationId, dto.Status);
+            if (!updated) return NotFound(new { success = false, message = "Rezervasyon bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = "Rezervasyon durumu güncellendi." });
+        }
+        // --------------------------------
     }
 
     // DTO Sınıfları
@@ -182,4 +211,5 @@ namespace GarsonCep.API.Controllers
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
     public class TableCreateDto { public string TableNumber { get; set; } = string.Empty; }
     public class ProductUpdateDto { public string Name { get; set; } = string.Empty; public decimal Price { get; set; } public string Category { get; set; } = string.Empty; }
+    public class ReservationStatusUpdateDto { public string Status { get; set; } = string.Empty; }
 }

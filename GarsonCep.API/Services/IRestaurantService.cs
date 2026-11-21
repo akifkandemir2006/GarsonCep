@@ -25,5 +25,10 @@ namespace GarsonCep.API.Services
         Task<bool> CancelOrderAsync(int orderId, string reason);
         Task<bool> DeleteOrderAsync(int orderId);
         Task<PaymentResultDto> PaySelectedOrdersAsync(PayOrdersDto dto);
+
+        // Rezervasyon metotları
+        Task<(bool Success, string Message)> CreateReservationAsync(ReservationCreateDto dto);
+        Task<IEnumerable<ReservationInfoDto>> GetTableReservationsAsync(int tableId);
+        Task<bool> UpdateReservationStatusAsync(int reservationId, string status);
     }
 }
