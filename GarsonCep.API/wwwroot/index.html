@@ -47,6 +47,9 @@
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 h-screen flex overflow-hidden font-sans transition-colors duration-300">
 
+    <!-- Sağ Üst Canlı Teslimat Bildirim Alanı (Toast) -->
+    <div id="deliveryToastContainer" class="fixed top-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
     <!-- Sol Kenar Çubuğu (Sidebar..) -->
     <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col justify-between shadow-sm transition-colors duration-300 shrink-0">
         <div class="flex-1 overflow-y-auto">
@@ -65,13 +68,19 @@
                     <span>🪑</span>
                     <span>Masalar</span>
                 </button>
-                <button onclick="switchTab('kitchen')" id="btn-kitchen" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                    <span>🍳</span>
-                    <span>Mutfak</span>
+                <button onclick="switchTab('kitchen')" id="btn-kitchen" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                    <span class="flex items-center space-x-3">
+                        <span>🍳</span>
+                        <span>Mutfak</span>
+                    </span>
+                    <span id="kitchenBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full font-bold bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">0</span>
                 </button>
-                <button onclick="switchTab('deliveries')" id="btn-deliveries" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                    <span>🛎️</span>
-                    <span>Teslim Edilecekler</span>
+                <button onclick="switchTab('deliveries')" id="btn-deliveries" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                    <span class="flex items-center space-x-3">
+                        <span>🛎️</span>
+                        <span>Teslim Edilecekler</span>
+                    </span>
+                    <span id="deliveryBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">0</span>
                 </button>
             </nav>
 
@@ -123,6 +132,12 @@
             </div>
 
             <div class="flex items-center space-x-3">
+                <!-- Bildirim Sesi Toggle Butonu -->
+                <button onclick="toggleNotificationSound()" id="soundToggleBtn" title="Teslimat Bildirim Sesi" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-1 shadow-sm">
+                    <span id="soundIcon">🔔</span>
+                    <span id="soundText" class="hidden md:inline text-xs">Ses Açık</span>
+                </button>
+
                 <!-- Admin Paneline Dön Butonu (Sadece Adminler İçin Sağ Üstte Header İçinde) -->
                 <div id="adminPanelBtnContainer" class="hidden">
                     <button onclick="goToAdminPanel()" class="bg-gray-900 dark:bg-gray-700 hover:bg-black dark:hover:bg-gray-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition flex items-center gap-1.5 border border-gray-700 dark:border-gray-600">
@@ -386,10 +401,17 @@
                 let selectedOrderIdForCancel = null;
                 let chosenCancelReason = 'Müşteri vazgeçti';
                 let allTablesCache = [];
+                let notificationSoundEnabled = true;
 
                 document.addEventListener("DOMContentLoaded", () => {
                     const savedTheme = localStorage.getItem('theme') || 'light';
                     applyTheme(savedTheme);
+
+                    const savedSound = localStorage.getItem('notificationSound');
+                    if (savedSound !== null) {
+                        notificationSoundEnabled = savedSound === 'true';
+                    }
+                    applySoundToggleUi();
 
                     const loggedInGarson = localStorage.getItem('garsonName') || 'Personel';
                     document.getElementById('garsonInfo').innerText = `Personel: ${loggedInGarson}`;
@@ -403,8 +425,105 @@
                     }
 
                     fetchTables();
+                    updateOrderBadges();
                     initSignalR();
                 });
+
+                function toggleNotificationSound() {
+                    notificationSoundEnabled = !notificationSoundEnabled;
+                    localStorage.setItem('notificationSound', String(notificationSoundEnabled));
+                    applySoundToggleUi();
+                }
+
+                function applySoundToggleUi() {
+                    const iconEl = document.getElementById('soundIcon');
+                    const textEl = document.getElementById('soundText');
+                    if (iconEl) iconEl.innerText = notificationSoundEnabled ? '🔔' : '🔕';
+                    if (textEl) textEl.innerText = notificationSoundEnabled ? 'Ses Açık' : 'Ses Kapalı';
+                }
+
+                function playDeliveryBeep() {
+                    if (!notificationSoundEnabled) return;
+                    try {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return;
+                        const ctx = new AudioCtx();
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(880, ctx.currentTime);
+                        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start();
+                        osc.stop(ctx.currentTime + 0.26);
+                    } catch (e) {
+                        // Tarayıcı ses politikası engellerse sessizce geç
+                    }
+                }
+
+                function showDeliveryNotificationToast(payload) {
+                    const container = document.getElementById('deliveryToastContainer');
+                    if (!container) return;
+
+                    const tableNumber = payload?.tableNumber || 'Masa';
+                    const itemsDescription = payload?.itemsDescription || 'Sipariş teslim için hazır';
+                    const waiterName = payload?.waiterName || 'Personel';
+                    const createdAt = payload?.createdAt || new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+                    const toast = document.createElement('div');
+                    toast.className = "pointer-events-auto bg-white dark:bg-gray-800 border-l-4 border-l-emerald-500 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 shadow-2xl cursor-pointer transition hover:scale-[1.01] space-y-1";
+                    toast.onclick = () => {
+                        switchTab('deliveries');
+                        toast.remove();
+                    };
+
+                    toast.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">🛎️ Teslim Edilecekler • ${tableNumber}</span>
+                            <span class="text-[11px] text-gray-400">${createdAt}</span>
+                        </div>
+                        <div class="text-xs font-semibold text-gray-800 dark:text-white leading-snug">${itemsDescription}</div>
+                        <div class="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 pt-0.5">
+                            <span>Garson: <strong>${waiterName}</strong></span>
+                            <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Sekmeye Git →</span>
+                        </div>
+                    `;
+
+                    container.prepend(toast);
+                    playDeliveryBeep();
+
+                    setTimeout(() => {
+                        toast.remove();
+                    }, 7000);
+                }
+
+                async function updateOrderBadges() {
+                    try {
+                        const res = await fetch('/api/Restaurant/kitchen-orders');
+                        if (!res.ok) return;
+                        const groupedOrders = await res.json();
+                        if (!Array.isArray(groupedOrders)) return;
+
+                        const kitchenCount = groupedOrders.filter(o => (o.status || o.Status) === 'Hazırlanıyor').length;
+                        const deliveryCount = groupedOrders.filter(o => (o.status || o.Status) === 'Hazır').length;
+
+                        const kitchenBadge = document.getElementById('kitchenBadge');
+                        const deliveryBadge = document.getElementById('deliveryBadge');
+
+                        if (kitchenBadge) {
+                            kitchenBadge.innerText = kitchenCount;
+                            kitchenBadge.classList.toggle('hidden', kitchenCount === 0);
+                        }
+                        if (deliveryBadge) {
+                            deliveryBadge.innerText = deliveryCount;
+                            deliveryBadge.classList.toggle('hidden', deliveryCount === 0);
+                        }
+                    } catch (e) {
+                        console.error("Rozet sayıları güncellenemedi:", e);
+                    }
+                }
 
                 function toggleDarkMode() {
                     const currentTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
@@ -445,6 +564,15 @@
 
                     signalRConnection.on("ReceiveOrder", () => {
                         refreshActiveView();
+                        updateOrderBadges();
+                    });
+
+                    signalRConnection.on("ReceiveDeliveryNotification", (payload) => {
+                        showDeliveryNotificationToast(payload);
+                        updateOrderBadges();
+                        if (currentActiveTab === 'deliveries') {
+                            fetchDeliveryOrders();
+                        }
                     });
 
                     try {
@@ -465,10 +593,10 @@
                         if (!btn || !view) return;
 
                         if (tab === tabName) {
-                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
+                            btn.className = "nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
                             view.classList.remove('hidden');
                         } else {
-                            btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
+                            btn.className = "nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
                             view.classList.add('hidden');
                         }
                     });
@@ -489,12 +617,14 @@
                         connectionStatus.classList.add('hidden');
                         fetchDeliveryOrders();
                     }
+                    updateOrderBadges();
                 }
 
                 function refreshActiveView() {
                     if (currentActiveTab === 'tables') fetchTables();
                     else if (currentActiveTab === 'kitchen') fetchKitchenOrders();
                     else if (currentActiveTab === 'deliveries') fetchDeliveryOrders();
+                    updateOrderBadges();
                 }
 
                 async function fetchTables() {
@@ -553,7 +683,6 @@
                         const card = document.createElement('div');
                         card.className = `${statusBg} text-white p-5 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between h-36 hover:opacity-95 transition transform active:scale-95`;
 
-                        // Hızlı sipariş akışı: Boş masaya tıklandığında beklemeden doğrudan sipariş ekranına git
                         card.onclick = async () => {
                             if (isOccupied) {
                                 await openTableDetails(table);

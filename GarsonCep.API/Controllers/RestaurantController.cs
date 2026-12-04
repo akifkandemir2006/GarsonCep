@@ -1,8 +1,10 @@
-﻿using GarsonCep.API.Hubs;
+﻿using GarsonCep.API.Data;
+using GarsonCep.API.Hubs;
 using GarsonCep.API.Models;
 using GarsonCep.API.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 
 namespace GarsonCep.API.Controllers
 {
@@ -12,11 +14,16 @@ namespace GarsonCep.API.Controllers
     {
         private readonly IRestaurantService _restaurantService;
         private readonly IHubContext<OrderHub> _hubContext;
+        private readonly AppDbContext _context;
 
-        public RestaurantController(IRestaurantService restaurantService, IHubContext<OrderHub> hubContext)
+        public RestaurantController(
+            IRestaurantService restaurantService,
+            IHubContext<OrderHub> hubContext,
+            AppDbContext context)
         {
             _restaurantService = restaurantService;
             _hubContext = hubContext;
+            _context = context;
         }
 
         [HttpGet("tables")]
@@ -120,6 +127,32 @@ namespace GarsonCep.API.Controllers
             if (!success) return NotFound(new { message = "Sipariş bulunamadı." });
 
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+            if (string.Equals(dto.Status?.Trim(), "Hazır", StringComparison.OrdinalIgnoreCase))
+            {
+                var orderInfo = await _context.Orders
+                    .AsNoTracking()
+                    .Where(o => o.Id == orderId)
+                    .Select(o => new
+                    {
+                        o.TableId,
+                        o.TableNumber,
+                        o.ItemsDescription,
+                        o.WaiterName
+                    })
+                    .FirstOrDefaultAsync();
+
+                await _hubContext.Clients.All.SendAsync("ReceiveDeliveryNotification", new
+                {
+                    orderId = orderId,
+                    tableId = orderInfo?.TableId ?? 0,
+                    tableNumber = orderInfo?.TableNumber ?? "Masa",
+                    itemsDescription = orderInfo?.ItemsDescription ?? "Sipariş hazır",
+                    waiterName = orderInfo?.WaiterName ?? "Personel",
+                    createdAt = DateTime.Now.ToString("HH:mm")
+                });
+            }
+
             return Ok(new { success = true });
         }
 
