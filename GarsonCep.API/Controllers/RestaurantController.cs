@@ -202,6 +202,16 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { success = true, message = "Rezervasyon durumu güncellendi." });
         }
+
+        [HttpDelete("reservations/{reservationId}")]
+        public async Task<IActionResult> DeleteReservation(int reservationId)
+        {
+            var deleted = await _restaurantService.DeleteReservationAsync(reservationId);
+            if (!deleted) return NotFound(new { success = false, message = "Rezervasyon bulunamadı." });
+
+            await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+            return Ok(new { success = true, message = "Rezervasyon silindi." });
+        }
         // --------------------------------
     }
 

@@ -431,5 +431,15 @@ namespace GarsonCep.API.Services
             await _context.SaveChangesAsync();
             return true;
         }
+
+        public async Task<bool> DeleteReservationAsync(int reservationId)
+        {
+            var reservation = await _context.Reservations.FindAsync(reservationId);
+            if (reservation == null) return false;
+
+            _context.Reservations.Remove(reservation);
+            await _context.SaveChangesAsync();
+            return true;
+        }
     }
 }

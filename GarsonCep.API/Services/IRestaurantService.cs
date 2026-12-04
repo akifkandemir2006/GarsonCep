@@ -11,7 +11,7 @@ namespace GarsonCep.API.Services
         Task<IEnumerable<Category>> GetAllCategoriesAsync();
         Task<IEnumerable<Product>> GetFullMenuAsync();
 
-        // ✨ Eksik olan metot imzası buraya ekleniyor:
+        // ✨ Ürün güncelleme metot imzası:
         Task<bool> UpdateProductAsync(int productId, ProductUpdateDto dto);
 
         Task<object?> GetTableDetailsAsync(int tableId);
@@ -30,5 +30,6 @@ namespace GarsonCep.API.Services
         Task<(bool Success, string Message)> CreateReservationAsync(ReservationCreateDto dto);
         Task<IEnumerable<ReservationInfoDto>> GetTableReservationsAsync(int tableId);
         Task<bool> UpdateReservationStatusAsync(int reservationId, string status);
+        Task<bool> DeleteReservationAsync(int reservationId);
     }
 }
