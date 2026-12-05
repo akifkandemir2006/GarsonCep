@@ -7,7 +7,6 @@
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-                // Tailwind dark mode yapılandırması (class stratejisi)
                 tailwind.config = {
                     darkMode: 'class',
                 }
@@ -27,7 +26,6 @@
             </div>
         </div>
         <div class="flex items-center space-x-3">
-            <!-- Dark Mode Toggle Butonu -->
             <button onclick="toggleDarkMode()" class="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 shadow-sm">
                 <span id="themeIcon">🌙</span>
                 <span id="themeText" class="hidden sm:inline">Koyu Mod</span>
@@ -71,6 +69,12 @@
                 <span class="flex items-center space-x-3">
                     <span>🍽️</span>
                     <span>Menü Yönetimi</span>
+                </span>
+            </button>
+            <button onclick="switchTab('dailymenu')" id="tab-btn-dailymenu" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>⭐</span>
+                    <span>Günün Menüsü</span>
                 </span>
             </button>
             <button onclick="switchTab('stock')" id="tab-btn-stock" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
@@ -222,7 +226,67 @@
                 </div>
             </section>
 
-            <!-- 5. STOK YÖNETİMİ SEKME İÇERİĞİ -->
+            <!-- 5. GÜNÜN MENÜSÜ SEKME İÇERİĞİ -->
+            <section id="view-dailymenu" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Günün Menüsü Paketleri</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Kampanyalı paket fiyatı tanımlayın ve içindeki ürünlerin otomatik stok düşümünü belirleyin</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="loadDailyMenuAdmin()" class="bg-white dark:bg-gray-800 border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm">
+                            🔄 Yenile
+                        </button>
+                        <button onclick="openDailyMenuModal()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
+                            + Günün Menüsü Oluştur
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Paket Listesi Tablosu -->
+                <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl overflow-hidden shadow-sm transition-colors duration-300">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase">
+                                <th class="py-3.5 px-6">Paket Adı</th>
+                                <th class="py-3.5 px-6">Paket İçeriği (Stok Düşümü)</th>
+                                <th class="py-3.5 px-6">Açıklama</th>
+                                <th class="py-3.5 px-6">Paket Fiyatı</th>
+                                <th class="py-3.5 px-6 text-right">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dailyMenuTableBody" class="text-sm divide-y dark:divide-gray-700 text-gray-700 dark:text-gray-300">
+                            <tr><td colspan="5" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Personel Günün Menüsü Satış Raporu -->
+                <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl p-6 shadow-sm space-y-4 transition-colors duration-300">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-base font-bold text-gray-800 dark:text-white">Personel Günün Menüsü Satış Raporu</h4>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Hangi garson kaç paket günün menüsü satmış</p>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase">
+                                    <th class="py-3 px-4">Personel</th>
+                                    <th class="py-3 px-4">Satılan Paket Adedi</th>
+                                    <th class="py-3 px-4">Günün Menüsü Cirosu</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dailyMenuSalesBody" class="text-sm divide-y dark:divide-gray-700 text-gray-700 dark:text-gray-300">
+                                <tr><td colspan="3" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. STOK YÖNETİMİ SEKME İÇERİĞİ -->
             <section id="view-stock" class="hidden space-y-6">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
@@ -305,7 +369,7 @@
                 </div>
             </section>
 
-            <!-- 6. İPTAL EDİLEN SİPARİŞLER SEKME İÇERİĞİ -->
+            <!-- 7. İPTAL EDİLEN SİPARİŞLER SEKME İÇERİĞİ -->
             <section id="view-cancelled" class="hidden space-y-6">
                 <h3 class="text-xl font-bold text-gray-800 dark:text-white">İptal Edilen Sipariş Geçmişi</h3>
                 <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl overflow-hidden shadow-sm transition-colors duration-300">
@@ -328,7 +392,7 @@
                 </div>
             </section>
 
-            <!-- 7. PERSONEL MESAJLARI SEKME İÇERİĞİ -->
+            <!-- 8. PERSONEL MESAJLARI SEKME İÇERİĞİ -->
             <section id="view-messages" class="hidden space-y-6">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
@@ -498,6 +562,48 @@
         </div>
     </div>
 
+    <!-- GÜNÜN MENÜSÜ OLUŞTURMA MODALI -->
+    <div id="dailyMenuModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-lg rounded-3xl shadow-2xl p-6 space-y-4 transition-colors duration-300">
+            <div class="flex items-center justify-between border-b dark:border-gray-700 pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-white">Günün Menüsü Oluştur</h3>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400">Örn: 2 Latte normalde 400 ₺ ise paket fiyatına 200 yazın</p>
+                </div>
+                <button type="button" onclick="addDailyMenuProductRow()" class="bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
+                    + Ürün Ekle
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Paket Başlığı</label>
+                    <input type="text" id="dmTitle" placeholder="Örn: 2x Latte Günün Menüsü" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Paket Fiyatı (₺)</label>
+                        <input type="number" step="0.01" id="dmPrice" placeholder="200.00" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Açıklama (İsteğe bağlı)</label>
+                        <input type="text" id="dmDescription" placeholder="Örn: 400 ₺ yerine 200 ₺" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Pakete Dahil Ürünler (Stok Düşümü İçin)</label>
+                    <div id="dmItemsContainer" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeDailyMenuModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="saveDailyMenuPackage()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Paketi Kaydet</button>
+            </div>
+        </div>
+    </div>
+
     <!-- YENİ STOK KALEMİ MODALI -->
     <div id="addStockItemModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4 transition-colors duration-300">
@@ -655,7 +761,7 @@
                 }
 
                 function switchTab(tabName) {
-                    ['dashboard', 'tables', 'staff', 'menu', 'stock', 'cancelled', 'messages'].forEach(t => {
+                    ['dashboard', 'tables', 'staff', 'menu', 'dailymenu', 'stock', 'cancelled', 'messages'].forEach(t => {
                         const btn = document.getElementById(`tab-btn-${t}`);
                         const view = document.getElementById(`view-${t}`);
                         if (!btn || !view) return;
@@ -673,6 +779,7 @@
                     else if (tabName === 'tables') { loadAdminTables(); }
                     else if (tabName === 'staff') { loadUsers(); }
                     else if (tabName === 'menu') { loadProducts(); }
+                    else if (tabName === 'dailymenu') { loadDailyMenuAdmin(); }
                     else if (tabName === 'stock') { loadStockData(); }
                     else if (tabName === 'cancelled') { loadCancelledOrders(); }
                     else if (tabName === 'messages') { loadStaffMessages(); }
@@ -1107,6 +1214,192 @@
                     if (!confirm("Bu ürünü menüden silmek istediğinize emin misiniz?")) return;
                     let res = await fetch(`/api/Admin/products/${id}`, { method: 'DELETE' });
                     if (res.ok) loadProducts();
+                }
+
+                // --- Günün Menüsü Yönetimi İşlemleri ---
+                function buildProductOptionsHtml(selectedId = '') {
+                    return `<option value="">-- Menü Ürünü Seçin --</option>` + allProductsCache.map(p => {
+                        const id = String(p.id ?? p.Id);
+                        const name = p.name ?? p.Name;
+                        const sel = id === String(selectedId) ? 'selected' : '';
+                        return `<option value="${id}" ${sel}>${name}</option>`;
+                    }).join('');
+                }
+
+                function addDailyMenuProductRow(productId = '', quantity = 1) {
+                    const container = document.getElementById('dmItemsContainer');
+                    if (!container) return;
+
+                    const row = document.createElement('div');
+                    row.className = "dm-item-row flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 p-2.5 rounded-2xl border dark:border-gray-700";
+                    row.innerHTML = `
+                        <select class="dm-prod-select flex-1 border dark:border-gray-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            ${buildProductOptionsHtml(productId)}
+                        </select>
+                        <input type="number" step="1" min="1" value="${quantity}" placeholder="Adet" class="dm-qty-input w-20 border dark:border-gray-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <button type="button" onclick="this.parentElement.remove()" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-2.5 py-2 rounded-xl text-xs font-bold transition" title="Satırı Sil">✕</button>
+                    `;
+                    container.appendChild(row);
+                }
+
+                async function openDailyMenuModal() {
+                    if (allProductsCache.length === 0) {
+                        await loadProducts();
+                    }
+                    document.getElementById('dmTitle').value = '';
+                    document.getElementById('dmPrice').value = '';
+                    document.getElementById('dmDescription').value = '';
+                    const container = document.getElementById('dmItemsContainer');
+                    container.innerHTML = '';
+                    addDailyMenuProductRow('', 2);
+                    document.getElementById('dailyMenuModal').classList.remove('hidden');
+                }
+
+                function closeDailyMenuModal() {
+                    document.getElementById('dailyMenuModal').classList.add('hidden');
+                }
+
+                async function saveDailyMenuPackage() {
+                    const title = document.getElementById('dmTitle').value.trim();
+                    const packagePrice = parseFloat(document.getElementById('dmPrice').value);
+                    const description = document.getElementById('dmDescription').value.trim();
+
+                    if (!title || isNaN(packagePrice) || packagePrice <= 0) {
+                        alert("Lütfen geçerli bir paket başlığı ve fiyatı girin.");
+                        return;
+                    }
+
+                    const rows = [...document.querySelectorAll('#dmItemsContainer .dm-item-row')];
+                    const items = [];
+
+                    for (const row of rows) {
+                        const rawProdId = row.querySelector('.dm-prod-select')?.value;
+                        const rawQty = parseInt(row.querySelector('.dm-qty-input')?.value);
+
+                        if (!rawProdId && isNaN(rawQty)) continue;
+
+                        if (!rawProdId || isNaN(rawQty) || rawQty <= 0) {
+                            alert("Lütfen seçtiğiniz her satırda ürün ve en az 1 adet girin.");
+                            return;
+                        }
+
+                        items.push({
+                            productId: parseInt(rawProdId),
+                            quantity: rawQty
+                        });
+                    }
+
+                    if (items.length === 0) {
+                        alert("Stok düşümü için pakete en az 1 ürün eklemelisiniz.");
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch('/api/Admin/daily-menu', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                title,
+                                description,
+                                packagePrice,
+                                isActive: true,
+                                items
+                            })
+                        });
+
+                        if (res.ok) {
+                            closeDailyMenuModal();
+                            await loadDailyMenuAdmin();
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.message || "Günün menüsü kaydedilemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Günün menüsü kaydetme hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
+                }
+
+                async function loadDailyMenuAdmin() {
+                    const body = document.getElementById('dailyMenuTableBody');
+                    const salesBody = document.getElementById('dailyMenuSalesBody');
+                    if (!body || !salesBody) return;
+
+                    try {
+                        const [pkgRes, salesRes] = await Promise.all([
+                            fetch('/api/Admin/daily-menu'),
+                            fetch('/api/Admin/daily-menu-sales')
+                        ]);
+
+                        const pkgs = pkgRes.ok ? await pkgRes.json() : [];
+                        body.innerHTML = '';
+
+                        if (!Array.isArray(pkgs) || pkgs.length === 0) {
+                            body.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-gray-400">Henüz günün menüsü oluşturulmamış.</td></tr>`;
+                        } else {
+                            pkgs.forEach(p => {
+                                const id = p.id ?? p.Id;
+                                const title = p.title ?? p.Title ?? 'Paket';
+                                const desc = p.description ?? p.Description ?? '-';
+                                const price = Number(p.packagePrice ?? p.PackagePrice ?? 0);
+                                const items = Array.isArray(p.items ?? p.Items) ? (p.items ?? p.Items) : [];
+
+                                const itemsText = items.length > 0
+                                    ? items.map(i => `${i.productName ?? i.ProductName ?? 'Ürün'} x${i.quantity ?? i.Quantity ?? 1}`).join(', ')
+                                    : 'Ürün bağlı değil';
+
+                                const row = document.createElement('tr');
+                                row.innerHTML = `
+                                    <td class="py-3.5 px-6 font-semibold text-gray-800 dark:text-white">${title}</td>
+                                    <td class="py-3.5 px-6"><span class="bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-lg text-xs font-medium">${itemsText}</span></td>
+                                    <td class="py-3.5 px-6 text-xs text-gray-500 dark:text-gray-400">${desc}</td>
+                                    <td class="py-3.5 px-6 font-bold text-orange-600 dark:text-orange-400">${price.toFixed(2)} ₺</td>
+                                    <td class="py-3.5 px-6 text-right">
+                                        <button onclick="deleteDailyMenuPackage(${id})" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
+                                    </td>
+                                `;
+                                body.appendChild(row);
+                            });
+                        }
+
+                        const sales = salesRes.ok ? await salesRes.json() : [];
+                        salesBody.innerHTML = '';
+
+                        if (!Array.isArray(sales) || sales.length === 0) {
+                            salesBody.innerHTML = `<tr><td colspan="3" class="text-center py-4 text-gray-400">Henüz günün menüsü satışı yapılmamış.</td></tr>`;
+                        } else {
+                            sales.forEach(s => {
+                                const waiterName = s.waiterName ?? s.WaiterName ?? 'Personel';
+                                const count = s.totalPackagesSold ?? s.TotalPackagesSold ?? 0;
+                                const revenue = Number(s.totalRevenue ?? s.TotalRevenue ?? 0);
+
+                                const row = document.createElement('tr');
+                                row.innerHTML = `
+                                    <td class="py-3 px-4 font-semibold text-gray-800 dark:text-white">${waiterName}</td>
+                                    <td class="py-3 px-4">${count} Paket</td>
+                                    <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">${revenue.toFixed(2)} ₺</td>
+                                `;
+                                salesBody.appendChild(row);
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Günün menüsü yükleme hatası:", e);
+                        body.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-rose-500">Günün menüsü verileri yüklenemedi.</td></tr>`;
+                    }
+                }
+
+                async function deleteDailyMenuPackage(id) {
+                    if (!confirm("Bu günün menüsü paketini kaldırmak istediğinize emin misiniz?")) return;
+                    try {
+                        const res = await fetch(`/api/Admin/daily-menu/${id}`, { method: 'DELETE' });
+                        if (res.ok) {
+                            await loadDailyMenuAdmin();
+                        } else {
+                            alert("Paket silinemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Paket silme hatası:", e);
+                    }
                 }
 
                 // --- Stok Yönetimi İşlemleri ---

@@ -262,6 +262,25 @@ namespace GarsonCep.API.Controllers
             return obj.GetType().GetProperty(propName)?.GetValue(obj)?.ToString();
         }
 
+        private static void UpdateTableTotalIfExists(Table table, decimal addedAmount)
+        {
+            var totalProp = typeof(Table).GetProperty("CurrentTotal")
+                ?? typeof(Table).GetProperty("TotalAmount")
+                ?? typeof(Table).GetProperty("CurrentAmount");
+
+            if (totalProp != null && totalProp.CanRead && totalProp.CanWrite)
+            {
+                var currentVal = totalProp.GetValue(table);
+                decimal currentDecimal = 0m;
+                if (currentVal != null && decimal.TryParse(currentVal.ToString(), out decimal parsed))
+                {
+                    currentDecimal = parsed;
+                }
+
+                totalProp.SetValue(table, currentDecimal + addedAmount);
+            }
+        }
+
         [HttpPost("update-order-status/{orderId}")]
         public async Task<IActionResult> UpdateOrderStatus(int orderId, [FromBody] StatusUpdateDto dto)
         {
@@ -462,7 +481,201 @@ namespace GarsonCep.API.Controllers
 
             return Ok(new { success = true, message = "Mesaj silindi." });
         }
-        // ---------------------------------------------
+
+        [HttpGet("daily-menu")]
+        public async Task<IActionResult> GetDailyMenuPackages()
+        {
+            var packages = await _context.DailyMenuPackages
+                .AsNoTracking()
+                .Where(p => p.IsActive)
+                .Include(p => p.Items)
+                    .ThenInclude(i => i.Product)
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Title,
+                    p.Description,
+                    p.PackagePrice,
+                    p.IsActive,
+                    Items = p.Items.Select(i => new
+                    {
+                        i.Id,
+                        i.ProductId,
+                        ProductName = i.Product != null ? i.Product.Name : "Ürün",
+                        i.Quantity
+                    }).ToList()
+                })
+                .ToListAsync();
+
+            return Ok(packages);
+        }
+
+        [HttpPost("orders/add-daily-menu")]
+        public async Task<IActionResult> AddDailyMenuToOrder([FromBody] AddDailyMenuOrderDto dto)
+        {
+            if (dto == null || dto.TableId <= 0 || dto.DailyMenuPackageId <= 0)
+                return BadRequest(new { success = false, message = "Masa ve günün menüsü seçimi zorunludur." });
+
+            int packageQty = dto.Quantity <= 0 ? 1 : dto.Quantity;
+
+            var pkg = await _context.DailyMenuPackages
+                .Include(p => p.Items)
+                    .ThenInclude(i => i.Product)
+                .FirstOrDefaultAsync(p => p.Id == dto.DailyMenuPackageId && p.IsActive);
+
+            if (pkg == null)
+                return NotFound(new { success = false, message = "Aktif günün menüsü paketi bulunamadı." });
+
+            var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == dto.TableId);
+            if (table == null)
+                return NotFound(new { success = false, message = "Masa bulunamadı." });
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                var activeOrder = await _context.Orders
+                    .FirstOrDefaultAsync(o =>
+                        o.TableId == table.Id &&
+                        o.Status != "Kapatıldı" &&
+                        o.Status != "İptal Edildi" &&
+                        o.Status != "Paid" &&
+                        o.Status != "Ödendi" &&
+                        o.Status != "Cancelled" &&
+                        o.Status != "İptal");
+
+                string waiterName = !string.IsNullOrWhiteSpace(dto.WaiterName)
+                    ? dto.WaiterName.Trim()
+                    : (activeOrder?.WaiterName ?? "Personel");
+
+                if (activeOrder == null)
+                {
+                    activeOrder = new Order
+                    {
+                        TableId = table.Id,
+                        TableNumber = table.TableNumber,
+                        WaiterName = waiterName,
+                        Status = "Hazırlanıyor",
+                        CreatedAt = DateTime.Now,
+                        TotalAmount = 0m,
+                        ItemsDescription = string.Empty
+                    };
+                    _context.Orders.Add(activeOrder);
+                    await _context.SaveChangesAsync();
+                }
+
+                var firstProductId = pkg.Items.FirstOrDefault()?.ProductId ?? 0;
+                string packageItemLabel = $"{pkg.Title} (Günün Menüsü)";
+
+                var orderItem = new OrderItem
+                {
+                    OrderId = activeOrder.Id,
+                    ProductId = firstProductId,
+                    Quantity = packageQty,
+                    UnitPrice = pkg.PackagePrice,
+                    DailyMenuPackageId = pkg.Id,
+                    DailyMenuPackageTitle = pkg.Title
+                };
+
+                var itemNameProp = typeof(OrderItem).GetProperty("ProductName")
+                    ?? typeof(OrderItem).GetProperty("Name")
+                    ?? typeof(OrderItem).GetProperty("ItemName");
+                if (itemNameProp != null && itemNameProp.CanWrite)
+                {
+                    itemNameProp.SetValue(orderItem, packageItemLabel);
+                }
+
+                _context.OrderItems.Add(orderItem);
+
+                // Paket içindeki ürünlerin reçetelerine göre stok düşümü yap
+                foreach (var pkgItem in pkg.Items)
+                {
+                    int totalProductCount = pkgItem.Quantity * packageQty;
+                    if (totalProductCount <= 0) continue;
+
+                    var product = pkgItem.Product ?? await _context.Products.FirstOrDefaultAsync(p => p.Id == pkgItem.ProductId);
+                    if (product == null) continue;
+
+                    var recipes = await _context.ProductStockRecipes
+                        .Where(r => r.ProductId == product.Id && r.QuantityPerUnit > 0)
+                        .ToListAsync();
+
+                    var deductions = new List<(int StockItemId, decimal PerUnit)>();
+
+                    if (recipes.Count > 0)
+                    {
+                        deductions.AddRange(recipes.Select(r => (r.StockItemId, r.QuantityPerUnit)));
+                    }
+                    else if (product.StockItemId.HasValue && product.StockConsumptionPerUnit > 0)
+                    {
+                        deductions.Add((product.StockItemId.Value, product.StockConsumptionPerUnit));
+                    }
+
+                    foreach (var (stockItemId, perUnit) in deductions)
+                    {
+                        var stockItem = await _context.StockItems.FirstOrDefaultAsync(s => s.Id == stockItemId);
+                        if (stockItem == null) continue;
+
+                        decimal totalDeduction = perUnit * totalProductCount;
+
+                        stockItem.CurrentQuantity -= totalDeduction;
+                        if (stockItem.CurrentQuantity < 0)
+                            stockItem.CurrentQuantity = 0;
+
+                        stockItem.UpdatedAt = DateTime.Now;
+
+                        _context.StockMovements.Add(new StockMovement
+                        {
+                            StockItemId = stockItem.Id,
+                            MovementType = "Sipariş Düşümü",
+                            Quantity = totalDeduction,
+                            RemainingQuantity = stockItem.CurrentQuantity,
+                            Note = $"{table.TableNumber} - {pkg.Title} ({packageQty} paket -> {totalProductCount} {product.Name})",
+                            CreatedAt = DateTime.Now
+                        });
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+
+                var allOrderItems = await _context.OrderItems
+                    .Where(oi => oi.OrderId == activeOrder.Id)
+                    .ToListAsync();
+
+                activeOrder.TotalAmount = allOrderItems.Sum(oi => oi.UnitPrice * oi.Quantity);
+                activeOrder.ItemsDescription = string.Join(", ",
+                    allOrderItems.Select(oi =>
+                    {
+                        var label = itemNameProp?.GetValue(oi)?.ToString()
+                            ?? oi.DailyMenuPackageTitle
+                            ?? $"Ürün #{oi.ProductId}";
+                        return $"{label} x{oi.Quantity}";
+                    }));
+
+                decimal addedPackageAmount = pkg.PackagePrice * packageQty;
+                table.Status = "Dolu";
+                UpdateTableTotalIfExists(table, addedPackageAmount);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+                return Ok(new
+                {
+                    success = true,
+                    message = $"{pkg.Title} masaya eklendi.",
+                    orderId = activeOrder.Id,
+                    totalAmount = activeOrder.TotalAmount
+                });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, new { success = false, message = "Günün menüsü eklenirken hata oluştu.", detail = ex.Message });
+            }
+        }
     }
 
     // DTO Sınıfları
@@ -473,4 +686,11 @@ namespace GarsonCep.API.Controllers
     public class ProductUpdateDto { public string Name { get; set; } = string.Empty; public decimal Price { get; set; } public string Category { get; set; } = string.Empty; }
     public class ReservationStatusUpdateDto { public string Status { get; set; } = string.Empty; }
     public class StaffMessageCreateDto { public string SenderName { get; set; } = string.Empty; public string Message { get; set; } = string.Empty; }
+    public class AddDailyMenuOrderDto
+    {
+        public int TableId { get; set; }
+        public int DailyMenuPackageId { get; set; }
+        public int Quantity { get; set; } = 1;
+        public string? WaiterName { get; set; }
+    }
 }

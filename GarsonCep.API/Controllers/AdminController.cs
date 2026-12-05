@@ -160,7 +160,6 @@ namespace GarsonCep.API.Controllers
             user.FullName = dto.FullName;
             user.RoleId = dto.RoleId;
 
-            // Eğer yeni şifre girildiyse güncelleniyor, boş bırakıldıysa eskisi korunuyor
             if (!string.IsNullOrWhiteSpace(dto.Password))
             {
                 user.PasswordHash = dto.Password;
@@ -179,7 +178,7 @@ namespace GarsonCep.API.Controllers
             if (user == null)
                 return NotFound(new { message = "Personel bulunamadı." });
 
-            user.IsActive = false; // Veri kaybını önlemek için pasife alıyoruz
+            user.IsActive = false;
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Personel silindi." });
@@ -282,6 +281,115 @@ namespace GarsonCep.API.Controllers
 
             return Ok(new { message = "Masa başarıyla güncellendi.", table });
         }
+
+        // 13. GÜNÜN MENÜSÜ PAKETLERİNİ LİSTELEME
+        [HttpGet("daily-menu")]
+        public async Task<IActionResult> GetAllDailyMenuPackagesForAdmin()
+        {
+            var packages = await _context.DailyMenuPackages
+                .AsNoTracking()
+                .Where(p => p.IsActive)
+                .Include(p => p.Items)
+                    .ThenInclude(i => i.Product)
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Title,
+                    p.Description,
+                    p.PackagePrice,
+                    p.IsActive,
+                    p.CreatedAt,
+                    Items = p.Items.Select(i => new
+                    {
+                        i.Id,
+                        i.ProductId,
+                        ProductName = i.Product != null ? i.Product.Name : "Ürün",
+                        i.Quantity
+                    }).ToList()
+                })
+                .ToListAsync();
+
+            return Ok(packages);
+        }
+
+        // 14. GÜNÜN MENÜSÜ PAKETİ OLUŞTURMA
+        [HttpPost("daily-menu")]
+        public async Task<IActionResult> CreateDailyMenuPackage([FromBody] CreateDailyMenuPackageDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Title) || dto.PackagePrice <= 0)
+                return BadRequest(new { message = "Paket başlığı ve geçerli bir paket fiyatı zorunludur." });
+
+            var validItems = (dto.Items ?? new List<DailyMenuItemInputDto>())
+                .Where(i => i.ProductId > 0 && i.Quantity > 0)
+                .ToList();
+
+            if (validItems.Count == 0)
+                return BadRequest(new { message = "Pakete en az bir ürün ve pozitif adet eklemelisiniz." });
+
+            var productIds = validItems.Select(i => i.ProductId).Distinct().ToList();
+            var existingProductIds = await _context.Products
+                .Where(p => productIds.Contains(p.Id))
+                .Select(p => p.Id)
+                .ToListAsync();
+
+            if (existingProductIds.Count != productIds.Count)
+                return BadRequest(new { message = "Seçilen ürünlerden biri veya birkaçı menüde bulunamadı." });
+
+            var entity = new DailyMenuPackage
+            {
+                Title = dto.Title.Trim(),
+                Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
+                PackagePrice = dto.PackagePrice,
+                IsActive = dto.IsActive ?? true,
+                CreatedAt = DateTime.Now,
+                Items = validItems.Select(i => new DailyMenuPackageItem
+                {
+                    ProductId = i.ProductId,
+                    Quantity = i.Quantity
+                }).ToList()
+            };
+
+            _context.DailyMenuPackages.Add(entity);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, message = "Günün menüsü paketi kaydedildi.", id = entity.Id });
+        }
+
+        // 15. GÜNÜN MENÜSÜ PAKETİNİ SİLME (Pasife Alma)
+        [HttpDelete("daily-menu/{id}")]
+        public async Task<IActionResult> DeleteDailyMenuPackage(int id)
+        {
+            var pkg = await _context.DailyMenuPackages.FirstOrDefaultAsync(p => p.Id == id);
+            if (pkg == null)
+                return NotFound(new { message = "Günün menüsü paketi bulunamadı." });
+
+            pkg.IsActive = false;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, message = "Günün menüsü paketi kaldırıldı." });
+        }
+
+        // 16. PERSONEL GÜNÜN MENÜSÜ SATIŞ RAPORU
+        [HttpGet("daily-menu-sales")]
+        public async Task<IActionResult> GetDailyMenuSales()
+        {
+            var sales = await (
+                from oi in _context.OrderItems.AsNoTracking()
+                join o in _context.Orders.AsNoTracking() on oi.OrderId equals o.Id
+                where oi.DailyMenuPackageId != null && o.Status != "İptal Edildi"
+                group new { oi, o } by o.WaiterName into g
+                select new
+                {
+                    WaiterName = string.IsNullOrWhiteSpace(g.Key) ? "Personel" : g.Key!,
+                    TotalPackagesSold = g.Sum(x => x.oi.Quantity),
+                    TotalRevenue = g.Sum(x => x.oi.UnitPrice * x.oi.Quantity)
+                })
+                .OrderByDescending(x => x.TotalRevenue)
+                .ToListAsync();
+
+            return Ok(sales);
+        }
     }
 
     // Yardımcı DTO Sınıfları
@@ -296,5 +404,20 @@ namespace GarsonCep.API.Controllers
         public string FullName { get; set; } = string.Empty;
         public string? Password { get; set; }
         public int RoleId { get; set; }
+    }
+
+    public class CreateDailyMenuPackageDto
+    {
+        public string Title { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public decimal PackagePrice { get; set; }
+        public bool? IsActive { get; set; } = true;
+        public List<DailyMenuItemInputDto>? Items { get; set; }
+    }
+
+    public class DailyMenuItemInputDto
+    {
+        public int ProductId { get; set; }
+        public int Quantity { get; set; }
     }
 }
