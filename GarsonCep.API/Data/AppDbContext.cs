@@ -21,6 +21,8 @@ namespace GarsonCep.API.Data
         public DbSet<StockItem> StockItems { get; set; }
         public DbSet<StockMovement> StockMovements { get; set; }
         public DbSet<ProductStockRecipe> ProductStockRecipes { get; set; }
+        public DbSet<DailyMenuPackage> DailyMenuPackages { get; set; }
+        public DbSet<DailyMenuPackageItem> DailyMenuPackageItems { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -64,6 +66,24 @@ namespace GarsonCep.API.Data
                 .WithMany(s => s.Movements)
                 .HasForeignKey(m => m.StockItemId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DailyMenuPackage>()
+                .HasMany(p => p.Items)
+                .WithOne(i => i.DailyMenuPackage)
+                .HasForeignKey(i => i.DailyMenuPackageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DailyMenuPackageItem>()
+                .HasOne(i => i.Product)
+                .WithMany()
+                .HasForeignKey(i => i.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<OrderItem>()
+                .HasOne(oi => oi.DailyMenuPackage)
+                .WithMany()
+                .HasForeignKey(oi => oi.DailyMenuPackageId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 }

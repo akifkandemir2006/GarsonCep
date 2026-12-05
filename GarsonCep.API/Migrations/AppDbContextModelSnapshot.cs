@@ -39,6 +39,63 @@ namespace GarsonCep.API.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("GarsonCep.API.Models.DailyMenuPackage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("PackagePrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DailyMenuPackages");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.DailyMenuPackageItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DailyMenuPackageId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DailyMenuPackageId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("DailyMenuPackageItems");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -91,6 +148,13 @@ namespace GarsonCep.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("DailyMenuPackageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DailyMenuPackageTitle")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<string>("Note")
                         .HasColumnType("nvarchar(max)");
 
@@ -107,6 +171,8 @@ namespace GarsonCep.API.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DailyMenuPackageId");
 
                     b.HasIndex("OrderId");
 
@@ -418,7 +484,7 @@ namespace GarsonCep.API.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 12, 5, 18, 10, 38, 215, DateTimeKind.Local).AddTicks(9003),
+                            CreatedAt = new DateTime(2026, 12, 5, 20, 54, 2, 133, DateTimeKind.Local).AddTicks(2142),
                             FullName = "Sistem Yöneticisi",
                             IsActive = true,
                             PasswordHash = "123",
@@ -426,6 +492,25 @@ namespace GarsonCep.API.Migrations
                             RoleId = 1,
                             Username = "admin"
                         });
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.DailyMenuPackageItem", b =>
+                {
+                    b.HasOne("GarsonCep.API.Models.DailyMenuPackage", "DailyMenuPackage")
+                        .WithMany("Items")
+                        .HasForeignKey("DailyMenuPackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GarsonCep.API.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DailyMenuPackage");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
@@ -439,6 +524,11 @@ namespace GarsonCep.API.Migrations
 
             modelBuilder.Entity("GarsonCep.API.Models.OrderItem", b =>
                 {
+                    b.HasOne("GarsonCep.API.Models.DailyMenuPackage", "DailyMenuPackage")
+                        .WithMany()
+                        .HasForeignKey("DailyMenuPackageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("GarsonCep.API.Models.Order", "Order")
                         .WithMany("OrderItems")
                         .HasForeignKey("OrderId")
@@ -450,6 +540,8 @@ namespace GarsonCep.API.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("DailyMenuPackage");
 
                     b.Navigation("Order");
 
@@ -525,6 +617,11 @@ namespace GarsonCep.API.Migrations
             modelBuilder.Entity("GarsonCep.API.Models.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.DailyMenuPackage", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
