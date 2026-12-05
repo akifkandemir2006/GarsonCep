@@ -47,7 +47,7 @@
     <!-- Ana İçerik Gövdesi -->
     <div class="flex-1 flex overflow-hidden">
         <!-- Sol Menü (Tabs) -->
-        <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 p-4 space-y-2 shrink-0 transition-colors duration-300">
+        <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 p-4 space-y-2 shrink-0 overflow-y-auto transition-colors duration-300">
             <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition">
                 <span>📊</span>
                 <span>Genel Özet & Ciro</span>
@@ -67,6 +67,13 @@
             <button onclick="switchTab('cancelled')" id="tab-btn-cancelled" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                 <span>🚫</span>
                 <span>İptal Edilen Siparişler</span>
+            </button>
+            <button onclick="switchTab('messages')" id="tab-btn-messages" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>💬</span>
+                    <span>Personel Mesajları</span>
+                </span>
+                <span id="unreadMessagesBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">0</span>
             </button>
         </aside>
 
@@ -219,6 +226,23 @@
                             <tr><td colspan="7" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- 6. PERSONEL MESAJLARI SEKME İÇERİĞİ -->
+            <section id="view-messages" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Personel İstek ve İhtiyaç Mesajları</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Garsonların ilettiği malzeme, destek ve operasyon talepleri</p>
+                    </div>
+                    <button onclick="loadStaffMessages()" class="bg-white dark:bg-gray-800 border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-xl text-xs font-semibold transition shadow-sm">
+                        🔄 Yenile
+                    </button>
+                </div>
+
+                <div id="staffMessagesList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="col-span-full text-center py-10 text-gray-400">Mesajlar yükleniyor...</div>
                 </div>
             </section>
         </main>
@@ -377,8 +401,11 @@
 
     <!-- JAVASCRIPT KODLARI -->
     <script>
+                let allProductsCache = [];
+                let adminTablesCache = [];
+                let adminUsersCache = [];
+
                 document.addEventListener("DOMContentLoaded", () => {
-                    // Sayfa açılırken kayıtlı temayı uygula
                     const savedTheme = localStorage.getItem('theme') || 'light';
                     applyTheme(savedTheme);
 
@@ -391,9 +418,9 @@
 
                     loadDashboardSummary();
                     loadStaffPerformance();
+                    loadStaffMessages();
                 });
 
-                // Tema Değiştirme Fonksiyonu
                 function toggleDarkMode() {
                     const currentTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
                     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -402,7 +429,6 @@
                     applyTheme(newTheme);
                 }
 
-                // Temayı HTML etiketine ve buton görünümüne yansıtma
                 function applyTheme(theme) {
                     const htmlEl = document.documentElement;
                     const iconEl = document.getElementById('themeIcon');
@@ -422,16 +448,16 @@
                 }
 
                 function switchTab(tabName) {
-                    ['dashboard', 'tables', 'staff', 'menu', 'cancelled'].forEach(t => {
+                    ['dashboard', 'tables', 'staff', 'menu', 'cancelled', 'messages'].forEach(t => {
                         const btn = document.getElementById(`tab-btn-${t}`);
                         const view = document.getElementById(`view-${t}`);
                         if (!btn || !view) return;
 
                         if (t === tabName) {
-                            btn.className = "w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
+                            btn.className = "w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition";
                             view.classList.remove('hidden');
                         } else {
-                            btn.className = "w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
+                            btn.className = "w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition";
                             view.classList.add('hidden');
                         }
                     });
@@ -441,16 +467,17 @@
                     else if (tabName === 'staff') { loadUsers(); }
                     else if (tabName === 'menu') { loadProducts(); }
                     else if (tabName === 'cancelled') { loadCancelledOrders(); }
+                    else if (tabName === 'messages') { loadStaffMessages(); }
                 }
 
                 async function loadDashboardSummary() {
                     try {
                         let res = await fetch('/api/Admin/dashboard-summary');
                         let data = await res.json();
-                        document.getElementById('statDailyTurnover').innerText = `${data.dailyTurnover.toFixed(2)} ₺`;
-                        document.getElementById('statWeeklyTurnover').innerText = `${data.weeklyTurnover.toFixed(2)} ₺`;
-                        document.getElementById('statTodayOrders').innerText = data.todayOrderCount;
-                        document.getElementById('statTodayCancelled').innerText = data.todayCancelledCount;
+                        document.getElementById('statDailyTurnover').innerText = `${(data.dailyTurnover || 0).toFixed(2)} ₺`;
+                        document.getElementById('statWeeklyTurnover').innerText = `${(data.weeklyTurnover || 0).toFixed(2)} ₺`;
+                        document.getElementById('statTodayOrders').innerText = data.todayOrderCount ?? 0;
+                        document.getElementById('statTodayCancelled').innerText = data.todayCancelledCount ?? 0;
                     } catch (e) { console.error("Özet yükleme hatası:", e); }
                 }
 
@@ -460,7 +487,7 @@
                         let data = await res.json();
                         const body = document.getElementById('staffPerformanceBody');
                         body.innerHTML = '';
-                        if (data.length === 0) {
+                        if (!Array.isArray(data) || data.length === 0) {
                             body.innerHTML = `<tr><td colspan="3" class="text-center py-4 text-gray-400">Bugün henüz kapatılan sipariş yok.</td></tr>`;
                             return;
                         }
@@ -469,7 +496,7 @@
                             row.innerHTML = `
                                 <td class="py-3 px-4 font-semibold text-gray-800 dark:text-white">${item.waiterName}</td>
                                 <td class="py-3 px-4">${item.totalOrders} Adet</td>
-                                <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">${item.totalRevenue.toFixed(2)} ₺</td>
+                                <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">${(item.totalRevenue || 0).toFixed(2)} ₺</td>
                             `;
                             body.appendChild(row);
                         });
@@ -480,28 +507,39 @@
                     try {
                         let res = await fetch('/api/Restaurant/tables');
                         let tables = await res.json();
+                        adminTablesCache = Array.isArray(tables) ? tables : [];
                         const body = document.getElementById('adminTablesTableBody');
                         body.innerHTML = '';
-                        if (!tables || tables.length === 0) {
+                        if (adminTablesCache.length === 0) {
                             body.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-gray-400">Kayıtlı masa bulunmuyor.</td></tr>`;
                             return;
                         }
-                        tables.forEach(t => {
+                        adminTablesCache.forEach(t => {
                             const tId = t.id || t.Id;
                             const tNum = t.tableNumber || t.TableNumber || 'Masa';
                             const tStatus = t.status || t.Status || 'Boş';
                             const isOccupied = tStatus === 'Dolu' || tStatus === 'Occupied';
 
                             const row = document.createElement('tr');
+                            const editBtn = document.createElement('button');
+                            editBtn.className = "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            editBtn.innerText = "Düzenle";
+                            editBtn.onclick = () => openEditTableModal(tId, tNum);
+
+                            const delBtn = document.createElement('button');
+                            delBtn.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            delBtn.innerText = "Sil";
+                            delBtn.onclick = () => deleteTable(tId);
+
                             row.innerHTML = `
                                 <td class="py-3.5 px-6 font-mono text-xs text-gray-500 dark:text-gray-400">#${tId}</td>
                                 <td class="py-3.5 px-6 font-semibold text-gray-800 dark:text-white">${tNum}</td>
                                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${isOccupied ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400' : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'}">${tStatus}</span></td>
-                                <td class="py-3.5 px-6 text-right space-x-2">
-                                    <button onclick="openEditTableModal(${tId}, '${tNum}')" class="bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Düzenle</button>
-                                    <button onclick="deleteTable(${tId})" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
-                                </td>
+                                <td class="py-3.5 px-6 text-right space-x-2 action-cell"></td>
                             `;
+                            const actionCell = row.querySelector('.action-cell');
+                            actionCell.appendChild(editBtn);
+                            actionCell.appendChild(delBtn);
                             body.appendChild(row);
                         });
                     } catch (e) {
@@ -585,23 +623,36 @@
                     try {
                         let res = await fetch('/api/Admin/users');
                         let users = await res.json();
+                        adminUsersCache = Array.isArray(users) ? users : [];
                         const body = document.getElementById('usersTableBody');
                         body.innerHTML = '';
-                        users.forEach(u => {
+
+                        adminUsersCache.forEach(u => {
                             const formattedDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString('tr-TR') : '-';
                             const roleIdVal = u.roleId || (u.roleName === 'Admin' ? 1 : 2);
                             const row = document.createElement('tr');
+
+                            const editBtn = document.createElement('button');
+                            editBtn.className = "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            editBtn.innerText = "Düzenle";
+                            editBtn.onclick = () => openEditUserModal(u.id, u.username, u.fullName, roleIdVal);
+
+                            const delBtn = document.createElement('button');
+                            delBtn.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            delBtn.innerText = "Sil";
+                            delBtn.onclick = () => deleteUser(u.id);
+
                             row.innerHTML = `
                                 <td class="py-3.5 px-6 font-mono text-xs text-gray-500 dark:text-gray-400">#${u.id}</td>
                                 <td class="py-3.5 px-6 font-semibold text-gray-800 dark:text-white">${u.username}</td>
                                 <td class="py-3.5 px-6">${u.fullName}</td>
                                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${u.roleName === 'Admin' ? 'bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}">${u.roleName}</span></td>
                                 <td class="py-3.5 px-6 text-xs text-gray-500 dark:text-gray-400">${formattedDate}</td>
-                                <td class="py-3.5 px-6 text-right space-x-2">
-                                    <button onclick="openEditUserModal(${u.id}, '${u.username}', '${u.fullName}', ${roleIdVal})" class="bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Düzenle</button>
-                                    <button onclick="deleteUser(${u.id})" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
-                                </td>
+                                <td class="py-3.5 px-6 text-right space-x-2 action-cell"></td>
                             `;
+                            const actionCell = row.querySelector('.action-cell');
+                            actionCell.appendChild(editBtn);
+                            actionCell.appendChild(delBtn);
                             body.appendChild(row);
                         });
                     } catch (e) { console.error(e); }
@@ -691,8 +742,6 @@
                     if (res.ok) loadUsers();
                 }
 
-                let allProductsCache = [];
-
                 async function loadProducts() {
                     try {
                         let res = await fetch('/api/Restaurant/menu');
@@ -711,6 +760,7 @@
                     const select = document.getElementById('menuCategoryFilter');
                     if (!select) return;
 
+                    const prevVal = select.value;
                     select.innerHTML = '<option value="ALL">Tüm Kategoriler</option>';
 
                     const categories = [...new Set(prods.map(p => p.categoryName || p.category || (p.Category ? p.Category.Name : 'Genel')))];
@@ -723,6 +773,10 @@
                             select.appendChild(opt);
                         }
                     });
+
+                    if (categories.includes(prevVal)) {
+                        select.value = prevVal;
+                    }
                 }
 
                 function filterProductsByCategory() {
@@ -755,15 +809,26 @@
                         const prodPrice = p.price || p.Price || 0;
 
                         const row = document.createElement('tr');
+
+                        const editBtn = document.createElement('button');
+                        editBtn.className = "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                        editBtn.innerText = "Düzenle";
+                        editBtn.onclick = () => openEditProductModal(prodId, prodName, prodCat, prodPrice);
+
+                        const delBtn = document.createElement('button');
+                        delBtn.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                        delBtn.innerText = "Sil";
+                        delBtn.onclick = () => deleteProduct(prodId);
+
                         row.innerHTML = `
                             <td class="py-3.5 px-6 font-semibold text-gray-800 dark:text-white">${prodName}</td>
                             <td class="py-3.5 px-6"><span class="bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 px-2.5 py-1 rounded-lg text-xs font-medium">${prodCat}</span></td>
                             <td class="py-3.5 px-6 font-bold text-orange-600 dark:text-orange-400">${prodPrice.toFixed(2)} ₺</td>
-                            <td class="py-3.5 px-6 text-right space-x-2">
-                                <button onclick="openEditProductModal(${prodId}, '${prodName}', '${prodCat}', ${prodPrice})" class="bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Düzenle</button>
-                                <button onclick="deleteProduct(${prodId})" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sil</button>
-                            </td>
+                            <td class="py-3.5 px-6 text-right space-x-2 action-cell"></td>
                         `;
+                        const actionCell = row.querySelector('.action-cell');
+                        actionCell.appendChild(editBtn);
+                        actionCell.appendChild(delBtn);
                         body.appendChild(row);
                     });
                 }
@@ -842,7 +907,7 @@
                         let data = await res.json();
                         const body = document.getElementById('cancelledOrdersTableBody');
                         body.innerHTML = '';
-                        if (data.length === 0) {
+                        if (!Array.isArray(data) || data.length === 0) {
                             body.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-gray-400">İptal edilen sipariş bulunmuyor.</td></tr>`;
                             return;
                         }
@@ -853,7 +918,7 @@
                                 <td class="py-3.5 px-6 font-bold text-gray-800 dark:text-white">${item.tableNumber}</td>
                                 <td class="py-3.5 px-6">${item.waiterName || 'Personel'}</td>
                                 <td class="py-3.5 px-6 text-xs text-gray-600 dark:text-gray-300">${item.itemsDescription}</td>
-                                <td class="py-3.5 px-6 font-bold text-rose-600 dark:text-rose-400">${item.totalAmount.toFixed(2)} ₺</td>
+                                <td class="py-3.5 px-6 font-bold text-rose-600 dark:text-rose-400">${(item.totalAmount || 0).toFixed(2)} ₺</td>
                                 <td class="py-3.5 px-6"><span class="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 px-2.5 py-1 rounded-lg text-xs font-semibold">${item.cancelReason || 'Belirtilmedi'}</span></td>
                                 <td class="py-3.5 px-6 text-xs text-gray-400">${new Date(item.createdAt).toLocaleString('tr-TR')}</td>
                                 <td class="py-3.5 px-6 text-right">
@@ -880,6 +945,100 @@
                         console.error("Kaldırma hatası:", e);
                         alert("Sunucuya ulaşılamadı.");
                     }
+                }
+
+                // --- Personel Mesajları İşlemleri ---
+                async function loadStaffMessages() {
+                    const listEl = document.getElementById('staffMessagesList');
+                    const badgeEl = document.getElementById('unreadMessagesBadge');
+                    if (!listEl) return;
+
+                    try {
+                        const res = await fetch('/api/Restaurant/staff-messages');
+                        if (!res.ok) throw new Error("Mesajlar yüklenemedi.");
+                        const messages = await res.json();
+                        const items = Array.isArray(messages) ? messages : [];
+
+                        const unreadCount = items.filter(m => !(m.isRead ?? m.IsRead)).length;
+                        if (badgeEl) {
+                            badgeEl.innerText = unreadCount;
+                            badgeEl.classList.toggle('hidden', unreadCount === 0);
+                        }
+
+                        if (items.length === 0) {
+                            listEl.innerHTML = `<div class="col-span-full text-center py-10 text-gray-400">Henüz personel mesajı bulunmuyor.</div>`;
+                            return;
+                        }
+
+                        listEl.innerHTML = '';
+                        items.forEach(m => {
+                            const id = m.id || m.Id;
+                            const sender = m.senderName || m.SenderName || 'Personel';
+                            const text = m.message || m.Message || '';
+                            const isRead = Boolean(m.isRead ?? m.IsRead);
+                            const createdAt = m.createdAt || m.CreatedAt;
+                            const dateStr = createdAt ? new Date(createdAt).toLocaleString('tr-TR') : '-';
+
+                            const card = document.createElement('div');
+                            card.className = `rounded-2xl p-5 border shadow-sm flex flex-col justify-between space-y-3 transition-colors duration-300 ${
+                                isRead
+                                    ? 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 opacity-85'
+                                    : 'bg-blue-50/50 dark:bg-gray-800 border-blue-300 dark:border-blue-700'
+                            }`;
+
+                            const actionsDiv = document.createElement('div');
+                            actionsDiv.className = "flex items-center justify-end gap-2 pt-2 border-t dark:border-gray-700";
+
+                            if (!isRead) {
+                                const readBtn = document.createElement('button');
+                                readBtn.className = "bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                                readBtn.innerText = "✓ Okundu İşaretle";
+                                readBtn.onclick = () => markMessageAsRead(id);
+                                actionsDiv.appendChild(readBtn);
+                            }
+
+                            const delBtn = document.createElement('button');
+                            delBtn.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            delBtn.innerText = "🗑️ Sil";
+                            delBtn.onclick = () => deleteStaffMessage(id);
+                            actionsDiv.appendChild(delBtn);
+
+                            card.innerHTML = `
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="font-bold text-sm text-gray-800 dark:text-white">${sender}</span>
+                                        <span class="block text-[11px] text-gray-400">${dateStr}</span>
+                                    </div>
+                                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
+                                        isRead
+                                            ? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                                            : 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                                    }">${isRead ? 'Okundu' : 'Yeni'}</span>
+                                </div>
+                                <p class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-line break-words">${text}</p>
+                            `;
+                            card.appendChild(actionsDiv);
+                            listEl.appendChild(card);
+                        });
+                    } catch (e) {
+                        console.error("Personel mesajları hatası:", e);
+                        listEl.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500">Mesajlar yüklenirken hata oluştu.</div>`;
+                    }
+                }
+
+                async function markMessageAsRead(id) {
+                    try {
+                        const res = await fetch(`/api/Restaurant/staff-messages/${id}/read`, { method: 'POST' });
+                        if (res.ok) loadStaffMessages();
+                    } catch (e) { console.error("Okundu işaretleme hatası:", e); }
+                }
+
+                async function deleteStaffMessage(id) {
+                    if (!confirm("Bu mesajı silmek istediğinize emin misiniz?")) return;
+                    try {
+                        const res = await fetch(`/api/Restaurant/staff-messages/${id}`, { method: 'DELETE' });
+                        if (res.ok) loadStaffMessages();
+                    } catch (e) { console.error("Mesaj silme hatası:", e); }
                 }
 
                 function openAddTableModal() { document.getElementById('newTableNumber').value = ''; document.getElementById('addTableModal').classList.remove('hidden'); }

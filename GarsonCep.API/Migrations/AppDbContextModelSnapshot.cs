@@ -213,6 +213,35 @@ namespace GarsonCep.API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GarsonCep.API.Models.StaffMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StaffMessages");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.Table", b =>
                 {
                     b.Property<int>("Id")
@@ -283,7 +312,7 @@ namespace GarsonCep.API.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 11, 21, 17, 12, 6, 874, DateTimeKind.Local).AddTicks(9852),
+                            CreatedAt = new DateTime(2026, 12, 4, 14, 47, 52, 884, DateTimeKind.Local).AddTicks(16),
                             FullName = "Sistem Yöneticisi",
                             IsActive = true,
                             PasswordHash = "123",

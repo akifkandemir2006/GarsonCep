@@ -17,6 +17,7 @@ namespace GarsonCep.API.Data
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
+        public DbSet<StaffMessage> StaffMessages { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {

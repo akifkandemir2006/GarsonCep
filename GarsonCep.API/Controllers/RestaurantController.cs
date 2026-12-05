@@ -246,6 +246,81 @@ namespace GarsonCep.API.Controllers
             return Ok(new { success = true, message = "Rezervasyon silindi." });
         }
         // --------------------------------
+
+        // --- Personel -> Admin Mesaj Endpoint'leri ---
+        [HttpPost("staff-messages")]
+        public async Task<IActionResult> CreateStaffMessage([FromBody] StaffMessageCreateDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Message))
+                return BadRequest(new { success = false, message = "Mesaj boş olamaz." });
+
+            var entity = new StaffMessage
+            {
+                SenderName = string.IsNullOrWhiteSpace(dto.SenderName) ? "Personel" : dto.SenderName.Trim(),
+                Message = dto.Message.Trim(),
+                CreatedAt = DateTime.Now,
+                IsRead = false
+            };
+
+            _context.StaffMessages.Add(entity);
+            await _context.SaveChangesAsync();
+
+            await _hubContext.Clients.All.SendAsync("ReceiveStaffMessage", new
+            {
+                id = entity.Id,
+                senderName = entity.SenderName,
+                message = entity.Message,
+                createdAt = entity.CreatedAt.ToString("dd.MM.yyyy HH:mm"),
+                isRead = entity.IsRead
+            });
+
+            return Ok(new { success = true, message = "Mesajınız admin paneline iletildi.", id = entity.Id });
+        }
+
+        [HttpGet("staff-messages")]
+        public async Task<IActionResult> GetStaffMessages()
+        {
+            var messages = await _context.StaffMessages
+                .AsNoTracking()
+                .OrderByDescending(m => m.CreatedAt)
+                .Select(m => new
+                {
+                    m.Id,
+                    m.SenderName,
+                    m.Message,
+                    m.CreatedAt,
+                    m.IsRead
+                })
+                .ToListAsync();
+
+            return Ok(messages);
+        }
+
+        [HttpPatch("staff-messages/{id}/read")]
+        [HttpPost("staff-messages/{id}/read")]
+        public async Task<IActionResult> MarkStaffMessageAsRead(int id)
+        {
+            var entity = await _context.StaffMessages.FirstOrDefaultAsync(m => m.Id == id);
+            if (entity == null) return NotFound(new { success = false, message = "Mesaj bulunamadı." });
+
+            entity.IsRead = true;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, message = "Mesaj okundu olarak işaretlendi." });
+        }
+
+        [HttpDelete("staff-messages/{id}")]
+        public async Task<IActionResult> DeleteStaffMessage(int id)
+        {
+            var entity = await _context.StaffMessages.FirstOrDefaultAsync(m => m.Id == id);
+            if (entity == null) return NotFound(new { success = false, message = "Mesaj bulunamadı." });
+
+            _context.StaffMessages.Remove(entity);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, message = "Mesaj silindi." });
+        }
+        // ---------------------------------------------
     }
 
     // DTO Sınıfları
@@ -255,4 +330,5 @@ namespace GarsonCep.API.Controllers
     public class TableCreateDto { public string TableNumber { get; set; } = string.Empty; }
     public class ProductUpdateDto { public string Name { get; set; } = string.Empty; public decimal Price { get; set; } public string Category { get; set; } = string.Empty; }
     public class ReservationStatusUpdateDto { public string Status { get; set; } = string.Empty; }
+    public class StaffMessageCreateDto { public string SenderName { get; set; } = string.Empty; public string Message { get; set; } = string.Empty; }
 }
