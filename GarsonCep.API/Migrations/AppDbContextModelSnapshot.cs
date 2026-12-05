@@ -140,11 +140,45 @@ namespace GarsonCep.API.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("StockConsumptionPerUnit")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("StockItemId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("StockItemId");
+
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.ProductStockRecipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("QuantityPerUnit")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("StockItemId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("StockItemId");
+
+                    b.ToTable("ProductStockRecipes");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.Reservation", b =>
@@ -242,6 +276,78 @@ namespace GarsonCep.API.Migrations
                     b.ToTable("StaffMessages");
                 });
 
+            modelBuilder.Entity("GarsonCep.API.Models.StockItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("CriticalLevel")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CurrentQuantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StockItems");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.StockMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("RemainingQuantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("StockItemId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockItemId");
+
+                    b.ToTable("StockMovements");
+                });
+
             modelBuilder.Entity("GarsonCep.API.Models.Table", b =>
                 {
                     b.Property<int>("Id")
@@ -312,7 +418,7 @@ namespace GarsonCep.API.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 12, 4, 14, 47, 52, 884, DateTimeKind.Local).AddTicks(16),
+                            CreatedAt = new DateTime(2026, 12, 5, 18, 10, 38, 215, DateTimeKind.Local).AddTicks(9003),
                             FullName = "Sistem Yöneticisi",
                             IsActive = true,
                             PasswordHash = "123",
@@ -355,6 +461,32 @@ namespace GarsonCep.API.Migrations
                     b.HasOne("GarsonCep.API.Models.Category", null)
                         .WithMany("Products")
                         .HasForeignKey("CategoryId");
+
+                    b.HasOne("GarsonCep.API.Models.StockItem", "StockItem")
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("StockItem");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.ProductStockRecipe", b =>
+                {
+                    b.HasOne("GarsonCep.API.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GarsonCep.API.Models.StockItem", "StockItem")
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("StockItem");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.Reservation", b =>
@@ -366,6 +498,17 @@ namespace GarsonCep.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Table");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.StockMovement", b =>
+                {
+                    b.HasOne("GarsonCep.API.Models.StockItem", "StockItem")
+                        .WithMany("Movements")
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StockItem");
                 });
 
             modelBuilder.Entity("GarsonCep.API.Models.User", b =>
@@ -387,6 +530,11 @@ namespace GarsonCep.API.Migrations
             modelBuilder.Entity("GarsonCep.API.Models.Order", b =>
                 {
                     b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("GarsonCep.API.Models.StockItem", b =>
+                {
+                    b.Navigation("Movements");
                 });
 #pragma warning restore 612, 618
         }

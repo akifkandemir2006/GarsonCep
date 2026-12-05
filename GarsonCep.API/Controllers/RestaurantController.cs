@@ -1,4 +1,5 @@
-﻿using GarsonCep.API.Data;
+﻿using System.Collections;
+using GarsonCep.API.Data;
 using GarsonCep.API.Hubs;
 using GarsonCep.API.Models;
 using GarsonCep.API.Services;
@@ -116,8 +117,149 @@ namespace GarsonCep.API.Controllers
             var success = await _restaurantService.CreateOrderAsync(dto);
             if (!success) return BadRequest(new { message = "Sipariş oluşturulamadı." });
 
+            await DeductStockForOrderAsync(dto);
+
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { success = true });
+        }
+
+        private async Task DeductStockForOrderAsync(OrderCreateDto dto)
+        {
+            if (dto == null) return;
+
+            var lines = ExtractOrderLines(dto);
+            if (lines.Count == 0) return;
+
+            string tableLabel = GetStringProperty(dto, "TableNumber")
+                ?? GetStringProperty(dto, "TableName")
+                ?? "Masa";
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                foreach (var line in lines)
+                {
+                    if (line.Quantity <= 0) continue;
+
+                    Product? product = null;
+                    if (line.ProductId > 0)
+                    {
+                        product = await _context.Products.FirstOrDefaultAsync(p => p.Id == line.ProductId);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(line.ProductName))
+                    {
+                        string targetName = line.ProductName.Trim();
+                        product = await _context.Products.FirstOrDefaultAsync(p => p.Name == targetName);
+                    }
+
+                    if (product == null)
+                        continue;
+
+                    var recipes = await _context.ProductStockRecipes
+                        .Where(r => r.ProductId == product.Id && r.QuantityPerUnit > 0)
+                        .ToListAsync();
+
+                    var deductions = new List<(int StockItemId, decimal PerUnit)>();
+
+                    if (recipes.Count > 0)
+                    {
+                        deductions.AddRange(recipes.Select(r => (r.StockItemId, r.QuantityPerUnit)));
+                    }
+                    else if (product.StockItemId.HasValue && product.StockConsumptionPerUnit > 0)
+                    {
+                        deductions.Add((product.StockItemId.Value, product.StockConsumptionPerUnit));
+                    }
+
+                    foreach (var (stockItemId, perUnit) in deductions)
+                    {
+                        var stockItem = await _context.StockItems.FirstOrDefaultAsync(s => s.Id == stockItemId);
+                        if (stockItem == null)
+                            continue;
+
+                        decimal totalDeduction = perUnit * line.Quantity;
+
+                        stockItem.CurrentQuantity -= totalDeduction;
+                        if (stockItem.CurrentQuantity < 0)
+                            stockItem.CurrentQuantity = 0;
+
+                        stockItem.UpdatedAt = DateTime.Now;
+
+                        _context.StockMovements.Add(new StockMovement
+                        {
+                            StockItemId = stockItem.Id,
+                            MovementType = "Sipariş Düşümü",
+                            Quantity = totalDeduction,
+                            RemainingQuantity = stockItem.CurrentQuantity,
+                            Note = $"{tableLabel} - {product.Name} ({line.Quantity} adet)",
+                            CreatedAt = DateTime.Now
+                        });
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+            }
+        }
+
+        private static List<(int ProductId, string? ProductName, decimal Quantity)> ExtractOrderLines(object dto)
+        {
+            var result = new List<(int ProductId, string? ProductName, decimal Quantity)>();
+            var type = dto.GetType();
+
+            var collectionProp = type.GetProperty("Items")
+                ?? type.GetProperty("OrderItems")
+                ?? type.GetProperty("Products");
+
+            if (collectionProp?.GetValue(dto) is not IEnumerable rawItems)
+                return result;
+
+            foreach (var item in rawItems)
+            {
+                if (item == null) continue;
+
+                int productId = GetIntProperty(item, "ProductId")
+                    ?? GetIntProperty(item, "Id")
+                    ?? 0;
+
+                string? productName = GetStringProperty(item, "ProductName")
+                    ?? GetStringProperty(item, "Name");
+
+                decimal quantity = GetDecimalProperty(item, "Quantity")
+                    ?? GetDecimalProperty(item, "Count")
+                    ?? GetDecimalProperty(item, "Amount")
+                    ?? 0m;
+
+                if (quantity > 0)
+                {
+                    result.Add((productId, productName, quantity));
+                }
+            }
+
+            return result;
+        }
+
+        private static int? GetIntProperty(object obj, string propName)
+        {
+            var val = obj.GetType().GetProperty(propName)?.GetValue(obj);
+            if (val == null) return null;
+            return int.TryParse(val.ToString(), out int parsed) ? parsed : null;
+        }
+
+        private static decimal? GetDecimalProperty(object obj, string propName)
+        {
+            var val = obj.GetType().GetProperty(propName)?.GetValue(obj);
+            if (val == null) return null;
+            return decimal.TryParse(val.ToString(), out decimal parsed) ? parsed : null;
+        }
+
+        private static string? GetStringProperty(object obj, string propName)
+        {
+            return obj.GetType().GetProperty(propName)?.GetValue(obj)?.ToString();
         }
 
         [HttpPost("update-order-status/{orderId}")]

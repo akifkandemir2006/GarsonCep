@@ -18,6 +18,9 @@ namespace GarsonCep.API.Data
         public DbSet<Role> Roles { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
         public DbSet<StaffMessage> StaffMessages { get; set; }
+        public DbSet<StockItem> StockItems { get; set; }
+        public DbSet<StockMovement> StockMovements { get; set; }
+        public DbSet<ProductStockRecipe> ProductStockRecipes { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -49,6 +52,18 @@ namespace GarsonCep.API.Data
                     IsActive = true
                 }
             );
+
+            modelBuilder.Entity<Product>()
+                .HasOne(p => p.StockItem)
+                .WithMany()
+                .HasForeignKey(p => p.StockItemId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<StockMovement>()
+                .HasOne(m => m.StockItem)
+                .WithMany(s => s.Movements)
+                .HasForeignKey(m => m.StockItemId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

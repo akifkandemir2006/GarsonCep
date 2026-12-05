@@ -38,6 +38,7 @@
                 <span class="hidden sm:inline">Masa Ekranına Geç (Garson Modu)</span>
                 <span class="inline sm:hidden">Garson Modu</span>
             </button>
+
             <button onclick="logout()" class="bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 px-4 py-2 rounded-xl text-sm font-semibold transition">
                 🚪 Çıkış
             </button>
@@ -48,25 +49,42 @@
     <div class="flex-1 flex overflow-hidden">
         <!-- Sol Menü (Tabs) -->
         <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 p-4 space-y-2 shrink-0 overflow-y-auto transition-colors duration-300">
-            <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition">
-                <span>📊</span>
-                <span>Genel Özet & Ciro</span>
+            <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold bg-orange-500 text-white shadow-sm transition">
+                <span class="flex items-center space-x-3">
+                    <span>📊</span>
+                    <span>Genel Özet & Ciro</span>
+                </span>
             </button>
-            <button onclick="switchTab('tables')" id="tab-btn-tables" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                <span>🪑</span>
-                <span>Masa Yönetimi</span>
+            <button onclick="switchTab('tables')" id="tab-btn-tables" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>🪑</span>
+                    <span>Masa Yönetimi</span>
+                </span>
             </button>
-            <button onclick="switchTab('staff')" id="tab-btn-staff" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                <span>👥</span>
-                <span>Personel Yönetimi</span>
+            <button onclick="switchTab('staff')" id="tab-btn-staff" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>👥</span>
+                    <span>Personel Yönetimi</span>
+                </span>
             </button>
-            <button onclick="switchTab('menu')" id="tab-btn-menu" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                <span>🍽️</span>
-                <span>Menü Yönetimi</span>
+            <button onclick="switchTab('menu')" id="tab-btn-menu" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>🍽️</span>
+                    <span>Menü Yönetimi</span>
+                </span>
             </button>
-            <button onclick="switchTab('cancelled')" id="tab-btn-cancelled" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                <span>🚫</span>
-                <span>İptal Edilen Siparişler</span>
+            <button onclick="switchTab('stock')" id="tab-btn-stock" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>📦</span>
+                    <span>Stok Yönetimi</span>
+                </span>
+                <span id="criticalStockBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">0</span>
+            </button>
+            <button onclick="switchTab('cancelled')" id="tab-btn-cancelled" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                <span class="flex items-center space-x-3">
+                    <span>🚫</span>
+                    <span>İptal Edilen Siparişler</span>
+                </span>
             </button>
             <button onclick="switchTab('messages')" id="tab-btn-messages" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                 <span class="flex items-center space-x-3">
@@ -82,7 +100,6 @@
 
             <!-- 1. DASHBOARD SEKME İÇERİĞİ -->
             <section id="view-dashboard" class="space-y-6">
-                <!-- Ciro ve Özet Kartları -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm transition-colors duration-300">
                         <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Günlük Ciro</span>
@@ -102,7 +119,6 @@
                     </div>
                 </div>
 
-                <!-- Personel Performans Tablosu -->
                 <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl p-6 shadow-sm space-y-4 transition-colors duration-300">
                     <h3 class="text-lg font-bold text-gray-800 dark:text-white">Personel Performansı (Bugün)</h3>
                     <div class="overflow-x-auto">
@@ -206,7 +222,90 @@
                 </div>
             </section>
 
-            <!-- 5. İPTAL EDİLEN SİPARİŞLER SEKME İÇERİĞİ -->
+            <!-- 5. STOK YÖNETİMİ SEKME İÇERİĞİ -->
+            <section id="view-stock" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Stok Yönetimi ve Sipariş Düşümü</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Malzeme stoklarını yönetin, çoklu ürün reçetelerini bağlayın ve hareket geçmişini izleyin</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="openLinkProductModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
+                            🔗 Ürün Reçetesi / Eşleştir
+                        </button>
+                        <button onclick="openAddStockItemModal()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
+                            + Yeni Stok Kalemi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stok Özet Kartları -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm transition-colors duration-300">
+                        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Toplam Stok Kalemi</span>
+                        <div id="statStockTotalItems" class="text-2xl font-bold text-gray-800 dark:text-white mt-2">0</div>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm transition-colors duration-300">
+                        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Kritik Seviyedekiler</span>
+                        <div id="statStockCriticalCount" class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-2">0</div>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm transition-colors duration-300">
+                        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tahmini Stok Değeri</span>
+                        <div id="statStockTotalValue" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">0.00 ₺</div>
+                    </div>
+                </div>
+
+                <!-- Stok Kalemleri Tablosu -->
+                <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl overflow-hidden shadow-sm transition-colors duration-300">
+                    <div class="px-6 py-4 border-b dark:border-gray-700 flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider">Stok Kalemleri & Bağlı Ürünler</h4>
+                        <button onclick="loadStockData()" class="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline">🔄 Yenile</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase">
+                                    <th class="py-3.5 px-6">Kalem / Bağlı Ürünler</th>
+                                    <th class="py-3.5 px-6">Mevcut Stok</th>
+                                    <th class="py-3.5 px-6">Kritik Eşik</th>
+                                    <th class="py-3.5 px-6">Birim Maliyet</th>
+                                    <th class="py-3.5 px-6">Durum</th>
+                                    <th class="py-3.5 px-6 text-right">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stockItemsTableBody" class="text-sm divide-y dark:divide-gray-700 text-gray-700 dark:text-gray-300">
+                                <tr><td colspan="6" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Son Stok Hareketleri Tablosu -->
+                <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl overflow-hidden shadow-sm transition-colors duration-300">
+                    <div class="px-6 py-4 border-b dark:border-gray-700">
+                        <h4 class="text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider">Son Stok Hareketleri</h4>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 dark:bg-gray-700/50 border-b dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase">
+                                    <th class="py-3.5 px-6">Tarih</th>
+                                    <th class="py-3.5 px-6">Kalem</th>
+                                    <th class="py-3.5 px-6">Hareket</th>
+                                    <th class="py-3.5 px-6">Miktar</th>
+                                    <th class="py-3.5 px-6">Kalan Stok</th>
+                                    <th class="py-3.5 px-6">Açıklama</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stockMovementsTableBody" class="text-sm divide-y dark:divide-gray-700 text-gray-700 dark:text-gray-300">
+                                <tr><td colspan="6" class="text-center py-4 text-gray-400">Yükleniyor...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. İPTAL EDİLEN SİPARİŞLER SEKME İÇERİĞİ -->
             <section id="view-cancelled" class="hidden space-y-6">
                 <h3 class="text-xl font-bold text-gray-800 dark:text-white">İptal Edilen Sipariş Geçmişi</h3>
                 <div class="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl overflow-hidden shadow-sm transition-colors duration-300">
@@ -229,7 +328,7 @@
                 </div>
             </section>
 
-            <!-- 6. PERSONEL MESAJLARI SEKME İÇERİĞİ -->
+            <!-- 7. PERSONEL MESAJLARI SEKME İÇERİĞİ -->
             <section id="view-messages" class="hidden space-y-6">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
@@ -399,11 +498,118 @@
         </div>
     </div>
 
+    <!-- YENİ STOK KALEMİ MODALI -->
+    <div id="addStockItemModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4 transition-colors duration-300">
+            <h3 class="text-lg font-bold text-gray-800 dark:text-white border-b dark:border-gray-700 pb-3">Yeni Stok Kalemi Ekle</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Kalem / Malzeme Adı</label>
+                    <input type="text" id="newStockName" placeholder="Örn: Süt, Espresso, Peçete" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Birim</label>
+                        <select id="newStockUnit" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <option value="Adet">Adet</option>
+                            <option value="Kg">Kg</option>
+                            <option value="Lt">Lt</option>
+                            <option value="ml">ml</option>
+                            <option value="Paket">Paket</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Başlangıç Miktarı</label>
+                        <input type="number" step="0.01" id="newStockQty" value="0" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Kritik Stok Eşiği</label>
+                        <input type="number" step="0.01" id="newStockCritical" value="5" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Birim Maliyet (₺)</label>
+                        <input type="number" step="0.01" id="newStockCost" value="0" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeAddStockItemModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="saveStockItem()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- STOK HAREKETİ MODALI -->
+    <div id="stockMovementModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4 transition-colors duration-300">
+            <h3 class="text-lg font-bold text-gray-800 dark:text-white border-b dark:border-gray-700 pb-3">Stok Hareketi İşle</h3>
+            <input type="hidden" id="movementStockItemId">
+            <div class="text-xs text-gray-500 dark:text-gray-400">
+                Kalem: <span id="movementStockItemName" class="font-bold text-gray-800 dark:text-white"></span>
+                (<span id="movementStockItemUnit"></span>)
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Hareket Türü</label>
+                    <select id="movementType" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <option value="Giriş">Giriş (Stok Ekle)</option>
+                        <option value="Çıkış">Çıkış (Fire / Tüketim Düş)</option>
+                        <option value="Sayım">Sayım (Yeni Miktar Ata)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Miktar</label>
+                    <input type="number" step="0.01" id="movementQuantity" placeholder="Örn: 10" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Açıklama / Not</label>
+                    <input type="text" id="movementNote" placeholder="Örn: Haftalık mal alımı, sayım farkı..." class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeStockMovementModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="saveStockMovement()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ÜRÜN - ÇOKLU STOK REÇETESİ MODALI -->
+    <div id="linkProductStockModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 w-full max-w-lg rounded-3xl shadow-2xl p-6 space-y-4 transition-colors duration-300">
+            <div class="flex items-center justify-between border-b dark:border-gray-700 pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-white">Ürün Reçetesi / Stok Eşleştirme</h3>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400">Tek üründe aynı anda düşecek tüm malzemeleri ekleyin (Örn: 20 ml Espresso + 350 ml Süt)</p>
+                </div>
+                <button onclick="addRecipeRow()" class="bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
+                    + Malzeme Ekle
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Menü Ürünü</label>
+                    <select id="linkProductSelect" onchange="onLinkProductSelectChange()" class="w-full border dark:border-gray-600 rounded-xl px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"></select>
+                </div>
+
+                <div id="recipeIngredientsContainer" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="flex space-x-2 pt-2">
+                <button onclick="closeLinkProductModal()" class="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-2.5 rounded-xl font-semibold text-sm">Vazgeç</button>
+                <button onclick="saveProductStockLink()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-semibold text-sm shadow-sm">Reçeteyi Kaydet</button>
+            </div>
+        </div>
+    </div>
+
     <!-- JAVASCRIPT KODLARI -->
     <script>
                 let allProductsCache = [];
                 let adminTablesCache = [];
                 let adminUsersCache = [];
+                let stockItemsCache = [];
 
                 document.addEventListener("DOMContentLoaded", () => {
                     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -419,6 +625,7 @@
                     loadDashboardSummary();
                     loadStaffPerformance();
                     loadStaffMessages();
+                    loadStockData();
                 });
 
                 function toggleDarkMode() {
@@ -448,7 +655,7 @@
                 }
 
                 function switchTab(tabName) {
-                    ['dashboard', 'tables', 'staff', 'menu', 'cancelled', 'messages'].forEach(t => {
+                    ['dashboard', 'tables', 'staff', 'menu', 'stock', 'cancelled', 'messages'].forEach(t => {
                         const btn = document.getElementById(`tab-btn-${t}`);
                         const view = document.getElementById(`view-${t}`);
                         if (!btn || !view) return;
@@ -466,6 +673,7 @@
                     else if (tabName === 'tables') { loadAdminTables(); }
                     else if (tabName === 'staff') { loadUsers(); }
                     else if (tabName === 'menu') { loadProducts(); }
+                    else if (tabName === 'stock') { loadStockData(); }
                     else if (tabName === 'cancelled') { loadCancelledOrders(); }
                     else if (tabName === 'messages') { loadStaffMessages(); }
                 }
@@ -899,6 +1107,388 @@
                     if (!confirm("Bu ürünü menüden silmek istediğinize emin misiniz?")) return;
                     let res = await fetch(`/api/Admin/products/${id}`, { method: 'DELETE' });
                     if (res.ok) loadProducts();
+                }
+
+                // --- Stok Yönetimi İşlemleri ---
+                async function loadStockData() {
+                    await Promise.all([loadStockItems(), loadStockMovements()]);
+                }
+
+                async function loadStockItems() {
+                    const body = document.getElementById('stockItemsTableBody');
+                    const badge = document.getElementById('criticalStockBadge');
+
+                    try {
+                        const res = await fetch('/api/Stock/items');
+                        if (!res.ok) throw new Error("Stok kalemleri yüklenemedi.");
+                        const items = await res.json();
+                        stockItemsCache = Array.isArray(items) ? items : [];
+
+                        const criticalCount = stockItemsCache.filter(s => Boolean(s.isCritical ?? s.IsCritical ?? ((s.currentQuantity ?? s.CurrentQuantity ?? 0) <= (s.criticalLevel ?? s.CriticalLevel ?? 0)))).length;
+                        const totalValue = stockItemsCache.reduce((acc, s) => {
+                            const qty = Number(s.currentQuantity ?? s.CurrentQuantity ?? 0);
+                            const cost = Number(s.unitCost ?? s.UnitCost ?? 0);
+                            return acc + (qty * cost);
+                        }, 0);
+
+                        document.getElementById('statStockTotalItems').innerText = stockItemsCache.length;
+                        document.getElementById('statStockCriticalCount').innerText = criticalCount;
+                        document.getElementById('statStockTotalValue').innerText = `${totalValue.toFixed(2)} ₺`;
+
+                        if (badge) {
+                            badge.innerText = criticalCount;
+                            badge.classList.toggle('hidden', criticalCount === 0);
+                        }
+
+                        if (!body) return;
+                        body.innerHTML = '';
+
+                        if (stockItemsCache.length === 0) {
+                            body.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-gray-400">Henüz stok kalemi eklenmemiş.</td></tr>`;
+                            return;
+                        }
+
+                        stockItemsCache.forEach(s => {
+                            const id = s.id ?? s.Id;
+                            const name = s.name ?? s.Name ?? 'Kalem';
+                            const unit = s.unit ?? s.Unit ?? 'Adet';
+                            const qty = Number(s.currentQuantity ?? s.CurrentQuantity ?? 0);
+                            const crit = Number(s.criticalLevel ?? s.CriticalLevel ?? 0);
+                            const cost = Number(s.unitCost ?? s.UnitCost ?? 0);
+                            const isCritical = qty <= crit;
+                            const usedBy = Array.isArray(s.usedByProducts ?? s.UsedByProducts) ? (s.usedByProducts ?? s.UsedByProducts) : [];
+                            const usedByHtml = usedBy.length > 0
+                                ? `<div class="text-[11px] text-blue-600 dark:text-blue-400 mt-1">🍽️ Bağlı: ${usedBy.join(', ')}</div>`
+                                : `<div class="text-[11px] text-gray-400 mt-1">Bağlı ürün yok</div>`;
+
+                            const row = document.createElement('tr');
+
+                            const moveBtn = document.createElement('button');
+                            moveBtn.className = "bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            moveBtn.innerText = "Hareket Ekle";
+                            moveBtn.onclick = () => openStockMovementModal(id, name, unit);
+
+                            const delBtn = document.createElement('button');
+                            delBtn.className = "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg text-xs font-semibold transition";
+                            delBtn.innerText = "Sil";
+                            delBtn.onclick = () => deleteStockItem(id, name);
+
+                            row.innerHTML = `
+                                <td class="py-3.5 px-6">
+                                    <div class="font-semibold text-gray-800 dark:text-white">${name}</div>
+                                    ${usedByHtml}
+                                </td>
+                                <td class="py-3.5 px-6 font-bold ${isCritical ? 'text-rose-600 dark:text-rose-400' : 'text-gray-800 dark:text-gray-200'}">${qty} ${unit}</td>
+                                <td class="py-3.5 px-6 text-xs text-gray-500 dark:text-gray-400">${crit} ${unit}</td>
+                                <td class="py-3.5 px-6">${cost.toFixed(2)} ₺</td>
+                                <td class="py-3.5 px-6">
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                                        isCritical
+                                            ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400'
+                                            : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                                    }">${isCritical ? 'Kritik Stok' : 'Yeterli'}</span>
+                                </td>
+                                <td class="py-3.5 px-6 text-right space-x-2 action-cell"></td>
+                            `;
+                            const actionCell = row.querySelector('.action-cell');
+                            actionCell.appendChild(moveBtn);
+                            actionCell.appendChild(delBtn);
+                            body.appendChild(row);
+                        });
+                    } catch (e) {
+                        console.error("Stok yükleme hatası:", e);
+                        if (body) body.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-rose-500">Stok verileri yüklenemedi.</td></tr>`;
+                    }
+                }
+
+                async function deleteStockItem(id, name = '') {
+                    const label = name ? `"${name}" stok kalemini` : "Bu stok kalemini";
+                    if (!confirm(`${label} silmek istediğinize emin misiniz? Bağlı ürünlerin stok eşleştirmesi kaldırılır.`)) return;
+
+                    try {
+                        const res = await fetch(`/api/Stock/items/${id}`, { method: 'DELETE' });
+                        if (res.ok) {
+                            await loadStockData();
+                            if (allProductsCache.length > 0) {
+                                await loadProducts();
+                            }
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.message || "Stok kalemi silinemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Stok silme hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
+                }
+
+                async function loadStockMovements() {
+                    const body = document.getElementById('stockMovementsTableBody');
+                    if (!body) return;
+
+                    try {
+                        const res = await fetch('/api/Stock/movements?take=30');
+                        if (!res.ok) throw new Error("Stok hareketleri yüklenemedi.");
+                        const movements = await res.json();
+                        const list = Array.isArray(movements) ? movements : [];
+
+                        body.innerHTML = '';
+                        if (list.length === 0) {
+                            body.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-gray-400">Henüz stok hareketi bulunmuyor.</td></tr>`;
+                            return;
+                        }
+
+                        list.forEach(m => {
+                            const createdAt = m.createdAt ?? m.CreatedAt;
+                            const dateStr = createdAt ? new Date(createdAt).toLocaleString('tr-TR') : '-';
+                            const itemName = m.stockItemName ?? m.StockItemName ?? 'Kalem';
+                            const unit = m.unit ?? m.Unit ?? 'Adet';
+                            const type = m.movementType ?? m.MovementType ?? 'Hareket';
+                            const qty = Number(m.quantity ?? m.Quantity ?? 0);
+                            const rem = Number(m.remainingQuantity ?? m.RemainingQuantity ?? 0);
+                            const note = m.note ?? m.Note ?? '-';
+
+                            const badgeClass = type === 'Giriş'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                                : type === 'Sipariş Düşümü'
+                                    ? 'bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400'
+                                    : 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400';
+
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
+                                <td class="py-3.5 px-6 text-xs text-gray-400">${dateStr}</td>
+                                <td class="py-3.5 px-6 font-semibold text-gray-800 dark:text-white">${itemName}</td>
+                                <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${badgeClass}">${type}</span></td>
+                                <td class="py-3.5 px-6 font-semibold">${qty} ${unit}</td>
+                                <td class="py-3.5 px-6">${rem} ${unit}</td>
+                                <td class="py-3.5 px-6 text-xs text-gray-600 dark:text-gray-300">${note}</td>
+                            `;
+                            body.appendChild(row);
+                        });
+                    } catch (e) {
+                        console.error("Hareket yükleme hatası:", e);
+                        body.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-rose-500">Hareket geçmişi yüklenemedi.</td></tr>`;
+                    }
+                }
+
+                function openAddStockItemModal() {
+                    document.getElementById('newStockName').value = '';
+                    document.getElementById('newStockUnit').value = 'Adet';
+                    document.getElementById('newStockQty').value = '0';
+                    document.getElementById('newStockCritical').value = '5';
+                    document.getElementById('newStockCost').value = '0';
+                    document.getElementById('addStockItemModal').classList.remove('hidden');
+                }
+
+                function closeAddStockItemModal() {
+                    document.getElementById('addStockItemModal').classList.add('hidden');
+                }
+
+                async function saveStockItem() {
+                    const name = document.getElementById('newStockName').value.trim();
+                    const unit = document.getElementById('newStockUnit').value;
+                    const currentQuantity = parseFloat(document.getElementById('newStockQty').value);
+                    const criticalLevel = parseFloat(document.getElementById('newStockCritical').value);
+                    const unitCost = parseFloat(document.getElementById('newStockCost').value);
+
+                    if (!name || isNaN(currentQuantity) || isNaN(criticalLevel) || isNaN(unitCost)) {
+                        alert("Lütfen geçerli stok kalemi bilgilerini girin.");
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch('/api/Stock/items', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name, unit, currentQuantity, criticalLevel, unitCost })
+                        });
+
+                        if (res.ok) {
+                            closeAddStockItemModal();
+                            loadStockData();
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.message || "Stok kalemi eklenemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Stok ekleme hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
+                }
+
+                function openStockMovementModal(id, name, unit) {
+                    document.getElementById('movementStockItemId').value = id;
+                    document.getElementById('movementStockItemName').innerText = name;
+                    document.getElementById('movementStockItemUnit').innerText = unit;
+                    document.getElementById('movementType').value = 'Giriş';
+                    document.getElementById('movementQuantity').value = '';
+                    document.getElementById('movementNote').value = '';
+                    document.getElementById('stockMovementModal').classList.remove('hidden');
+                }
+
+                function closeStockMovementModal() {
+                    document.getElementById('stockMovementModal').classList.add('hidden');
+                }
+
+                async function saveStockMovement() {
+                    const stockItemId = parseInt(document.getElementById('movementStockItemId').value);
+                    const movementType = document.getElementById('movementType').value;
+                    const quantity = parseFloat(document.getElementById('movementQuantity').value);
+                    const note = document.getElementById('movementNote').value.trim();
+
+                    if (isNaN(quantity)) {
+                        alert("Lütfen geçerli bir miktar girin.");
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch('/api/Stock/movements', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ stockItemId, movementType, quantity, note })
+                        });
+
+                        if (res.ok) {
+                            closeStockMovementModal();
+                            loadStockData();
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.message || "Stok hareketi kaydedilemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Stok hareket hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
+                }
+
+                function buildStockOptionsHtml(selectedId = '') {
+                    return `<option value="">-- Malzeme Seçin --</option>` + stockItemsCache.map(s => {
+                        const id = String(s.id ?? s.Id);
+                        const name = s.name ?? s.Name;
+                        const unit = s.unit ?? s.Unit ?? 'Adet';
+                        const sel = id === String(selectedId) ? 'selected' : '';
+                        return `<option value="${id}" ${sel}>${name} (${unit})</option>`;
+                    }).join('');
+                }
+
+                function addRecipeRow(stockItemId = '', quantityPerUnit = '') {
+                    const container = document.getElementById('recipeIngredientsContainer');
+                    if (!container) return;
+
+                    const row = document.createElement('div');
+                    row.className = "recipe-row flex items-center gap-2 bg-gray-50 dark:bg-gray-700/40 p-2.5 rounded-2xl border dark:border-gray-700";
+                    row.innerHTML = `
+                        <select class="recipe-stock-select flex-1 border dark:border-gray-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            ${buildStockOptionsHtml(stockItemId)}
+                        </select>
+                        <input type="number" step="0.01" min="0.01" value="${quantityPerUnit}" placeholder="Miktar" class="recipe-qty-input w-24 border dark:border-gray-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <button type="button" onclick="this.parentElement.remove()" class="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-2.5 py-2 rounded-xl text-xs font-bold transition" title="Satırı Sil">✕</button>
+                    `;
+                    container.appendChild(row);
+                }
+
+                async function openLinkProductModal() {
+                    if (allProductsCache.length === 0) {
+                        await loadProducts();
+                    }
+                    if (stockItemsCache.length === 0) {
+                        await loadStockItems();
+                    }
+
+                    const prodSelect = document.getElementById('linkProductSelect');
+                    prodSelect.innerHTML = allProductsCache.map(p => {
+                        const id = p.id ?? p.Id;
+                        const name = p.name ?? p.Name;
+                        return `<option value="${id}">${name}</option>`;
+                    }).join('');
+
+                    await onLinkProductSelectChange();
+                    document.getElementById('linkProductStockModal').classList.remove('hidden');
+                }
+
+                async function onLinkProductSelectChange() {
+                    const prodId = parseInt(document.getElementById('linkProductSelect').value);
+                    const container = document.getElementById('recipeIngredientsContainer');
+                    if (!container) return;
+                    container.innerHTML = `<div class="text-xs text-gray-400 py-2 text-center">Reçete yükleniyor...</div>`;
+
+                    try {
+                        const res = await fetch(`/api/Stock/recipe/${prodId}`);
+                        const ingredients = res.ok ? await res.json() : [];
+                        container.innerHTML = '';
+
+                        if (Array.isArray(ingredients) && ingredients.length > 0) {
+                            ingredients.forEach(ing => {
+                                const sId = ing.stockItemId ?? ing.StockItemId ?? '';
+                                const qty = ing.quantityPerUnit ?? ing.QuantityPerUnit ?? '';
+                                addRecipeRow(sId, qty);
+                            });
+                        } else {
+                            const prod = allProductsCache.find(p => (p.id ?? p.Id) === prodId);
+                            const legacyStockId = prod?.stockItemId ?? prod?.StockItemId ?? '';
+                            const legacyQty = prod?.stockConsumptionPerUnit ?? prod?.StockConsumptionPerUnit ?? '';
+                            if (legacyStockId) {
+                                addRecipeRow(legacyStockId, legacyQty || 1);
+                            } else {
+                                container.innerHTML = `<div class="text-xs text-gray-400 py-3 text-center">Bu ürün için bağlı malzeme yok. "+ Malzeme Ekle" ile ekleyebilirsiniz.</div>`;
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Reçete yükleme hatası:", e);
+                        container.innerHTML = '';
+                        addRecipeRow('', '');
+                    }
+                }
+
+                function closeLinkProductModal() {
+                    document.getElementById('linkProductStockModal').classList.add('hidden');
+                }
+
+                async function saveProductStockLink() {
+                    const productId = parseInt(document.getElementById('linkProductSelect').value);
+                    const rows = [...document.querySelectorAll('#recipeIngredientsContainer .recipe-row')];
+                    const ingredients = [];
+
+                    for (const row of rows) {
+                        const rawStockId = row.querySelector('.recipe-stock-select')?.value;
+                        const rawQty = parseFloat(row.querySelector('.recipe-qty-input')?.value);
+
+                        if (!rawStockId && isNaN(rawQty)) continue;
+
+                        if (!rawStockId || isNaN(rawQty) || rawQty <= 0) {
+                            alert("Lütfen her satırda malzeme seçin ve sıfırdan büyük bir düşüm miktarı girin.");
+                            return;
+                        }
+
+                        ingredients.push({
+                            stockItemId: parseInt(rawStockId),
+                            quantityPerUnit: rawQty
+                        });
+                    }
+
+                    try {
+                        const res = await fetch('/api/Stock/recipe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                productId,
+                                ingredients
+                            })
+                        });
+
+                        if (res.ok) {
+                            closeLinkProductModal();
+                            await loadStockData();
+                            await loadProducts();
+                            alert("Ürün reçetesi kaydedildi.");
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.message || "Reçete kaydedilemedi.");
+                        }
+                    } catch (e) {
+                        console.error("Reçete kaydetme hatası:", e);
+                        alert("Sunucuya ulaşılamadı.");
+                    }
                 }
 
                 async function loadCancelledOrders() {
