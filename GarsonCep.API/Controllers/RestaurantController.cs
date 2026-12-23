@@ -281,6 +281,18 @@ namespace GarsonCep.API.Controllers
             }
         }
 
+        private static void SetTableTotalIfExists(Table table, decimal newTotal)
+        {
+            var totalProp = typeof(Table).GetProperty("CurrentTotal")
+                ?? typeof(Table).GetProperty("TotalAmount")
+                ?? typeof(Table).GetProperty("CurrentAmount");
+
+            if (totalProp != null && totalProp.CanWrite)
+            {
+                totalProp.SetValue(table, newTotal);
+            }
+        }
+
         [HttpPost("update-order-status/{orderId}")]
         public async Task<IActionResult> UpdateOrderStatus(int orderId, [FromBody] StatusUpdateDto dto)
         {
@@ -357,7 +369,7 @@ namespace GarsonCep.API.Controllers
             return Ok(new { message = "Sipariş başarıyla kaldırıldı." });
         }
 
-        // --- Sipariş Bazlı Ödeme Endpoint'i ---
+        // --- Sipariş Bazlı ve Parçalı Ödeme Endpoint'leri ---
         [HttpPost("pay-selected-orders")]
         public async Task<IActionResult> PaySelectedOrders([FromBody] PayOrdersDto dto)
         {
@@ -367,7 +379,109 @@ namespace GarsonCep.API.Controllers
             await _hubContext.Clients.All.SendAsync("ReceiveOrder");
             return Ok(new { success = true, remainingAmount = result.RemainingAmount, message = result.Message });
         }
-        // -------------------------------------
+
+        [HttpPost("partial-payment")]
+        public async Task<IActionResult> PartialPayment([FromBody] PartialPaymentRequestDto dto)
+        {
+            if (dto == null || dto.TableId <= 0)
+                return BadRequest(new { message = "Geçerli bir masa seçilmelidir." });
+
+            if (dto.PaidAmount <= 0)
+                return BadRequest(new { message = "Geçerli bir ödeme tutarı giriniz." });
+
+            var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == dto.TableId);
+            if (table == null)
+                return NotFound(new { message = "Masa bulunamadı." });
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                var openOrders = await _context.Orders
+                    .Where(o =>
+                        o.TableId == dto.TableId &&
+                        o.Status != "Kapatıldı" &&
+                        o.Status != "İptal Edildi" &&
+                        o.Status != "Paid" &&
+                        o.Status != "Ödendi" &&
+                        o.Status != "Cancelled" &&
+                        o.Status != "İptal")
+                    .OrderBy(o => o.Id)
+                    .ToListAsync();
+
+                if (openOrders.Count == 0)
+                    return BadRequest(new { message = "Ödenecek geçerli sipariş bulunamadı." });
+
+                decimal currentTotal = openOrders.Sum(o => o.TotalAmount);
+                if (currentTotal <= 0)
+                    return BadRequest(new { message = "Masada ödenecek bakiye bulunamadı." });
+
+                decimal paymentToApply = dto.PaidAmount;
+                decimal remainingTotal = Math.Max(0m, currentTotal - paymentToApply);
+                decimal amountLeftToDeduct = paymentToApply;
+
+                foreach (var order in openOrders)
+                {
+                    if (amountLeftToDeduct <= 0m)
+                        break;
+
+                    if (order.TotalAmount <= amountLeftToDeduct)
+                    {
+                        amountLeftToDeduct -= order.TotalAmount;
+                        order.TotalAmount = 0m;
+                        if (remainingTotal <= 0.01m)
+                            order.Status = "Ödendi";
+                    }
+                    else
+                    {
+                        order.TotalAmount -= amountLeftToDeduct;
+                        amountLeftToDeduct = 0m;
+                    }
+                }
+
+                bool isFullyPaid = remainingTotal <= 0.01m;
+
+                if (isFullyPaid)
+                {
+                    foreach (var order in openOrders)
+                    {
+                        order.TotalAmount = 0m;
+                        order.Status = "Kapatıldı";
+                    }
+
+                    table.Status = "Boş";
+                    SetTableTotalIfExists(table, 0m);
+                }
+                else
+                {
+                    table.Status = "Dolu";
+                    SetTableTotalIfExists(table, remainingTotal);
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                await _hubContext.Clients.All.SendAsync("ReceiveOrder");
+
+                return Ok(new
+                {
+                    success = true,
+                    paidAmount = paymentToApply,
+                    paymentType = string.IsNullOrWhiteSpace(dto.PaymentType) ? "Nakit" : dto.PaymentType.Trim(),
+                    remainingAmount = remainingTotal,
+                    tableClosed = isFullyPaid,
+                    message = isFullyPaid
+                        ? "Hesap tamamen tahsil edildi ve masa kapatıldı."
+                        : $"{paymentToApply:0.##} TL tahsil edildi. Kalan tutar: {remainingTotal:0.##} TL."
+                });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, new { success = false, message = "Parçalı ödeme sırasında hata oluştu.", detail = ex.Message });
+            }
+        }
+        // ---------------------------------------------------
 
         // --- Rezervasyon Endpoint'leri ---
         [HttpPost("reservations")]
@@ -679,6 +793,12 @@ namespace GarsonCep.API.Controllers
     }
 
     // DTO Sınıfları
+    public class PartialPaymentRequestDto
+    {
+        public int TableId { get; set; }
+        public decimal PaidAmount { get; set; }
+        public string PaymentType { get; set; } = "Nakit";
+    }
     public class StatusUpdateDto { public string Status { get; set; } = string.Empty; }
     public class TableTransferDto { public int SourceTableId { get; set; } public int TargetTableId { get; set; } }
     public class CancelReasonDto { public string Reason { get; set; } = string.Empty; }
